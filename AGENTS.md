@@ -32,6 +32,7 @@
   2. 生成提案与增量规格（`/opsx:propose` / `openspec-propose`）
   3. 按任务清单实施（`/opsx:apply` / `openspec-apply-change`）
   4. 验收后合并规格并归档（`/opsx:archive` / `openspec-archive-change`）
+- **实施阶段 TDD 纪律（Red-Green-Refactor）**：执行 `apply` 阶段修改代码时，必须先编写失败测试（Red）并确认失败原因，再编写最小实现使测试通过（Green），最后做必要局部重构（Refactor）并复跑测试；遇到复杂 Bug 或高风险模块时，可按需触发独立 TDD / 调试技能。
 - **证据优先（Evidence over claims）**：任何改动完成前，必须附上真实跑通的测试、类型检查或构建日志输出作为完成证据。
 
 ## 4. Andrej Karpathy LLM 编码行为准则（Karpathy Guidelines）
