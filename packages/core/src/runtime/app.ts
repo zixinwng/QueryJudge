@@ -8,6 +8,7 @@ import dashboardRoutes from "../routes/dashboard";
 import demoRoutes from "../routes/demo";
 import examRoutes from "../routes/exam";
 import exportRoutes from "../routes/export";
+import gatesRoutes from "../routes/gates";
 import goldenRoutes from "../routes/golden";
 import invalidationsRoutes from "../routes/invalidations";
 import judgmentsRoutes from "../routes/judgments";
@@ -93,6 +94,7 @@ function createApiApp(): Hono<AppEnv> {
   api.route("/projects/:id/llm-configs", llmConfigsRoutes);
   api.route("/projects/:id/llm-calibrations", llmCalibrationsRoutes);
   api.route("/projects/:id/webhooks", webhooksRoutes);
+  api.route("/", gatesRoutes);
   api.route("/", roundsRoutes);
   api.route("/", dashboardRoutes);
   api.route("/", qcRoutes);

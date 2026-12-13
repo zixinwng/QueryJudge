@@ -33,5 +33,17 @@ export function createWebhooksResource(request: RequestFn): WebhooksResource {
         `/projects/${encodeURIComponent(projectId)}/webhooks/${encodeURIComponent(webhookId)}`,
       );
     },
+
+    test(projectId, webhookId) {
+      return request<{
+        delivered: boolean;
+        status: number | null;
+        delivery_id: string;
+        has_secret: boolean;
+      }>(
+        "POST",
+        `/projects/${encodeURIComponent(projectId)}/webhooks/${encodeURIComponent(webhookId)}/test`,
+      );
+    },
   };
 }

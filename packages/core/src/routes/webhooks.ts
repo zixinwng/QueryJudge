@@ -23,6 +23,7 @@ import { demoGuard } from "../middleware/demo-guard";
 import { tenantScope, type TenantAppEnv } from "../middleware/tenant";
 import { dbFor, services } from "../runtime/context";
 import type { CoreConfig } from "../runtime/services";
+import { deliverWebhook, webhookEvents } from "../webhooks/dispatch";
 import { zValidator } from "../validation";
 
 type Db = Database;
@@ -71,6 +72,8 @@ function serialize(row: ProjectWebhook, secret?: string) {
     id: row.id,
     url: row.url,
     enabled: row.enabled === 1,
+    events: webhookEvents(row.eventsJson),
+    has_secret: row.secret !== "",
     created_at: row.createdAt,
     updated_at: row.updatedAt,
     ...(secret === undefined ? {} : { secret }),
@@ -104,11 +107,22 @@ const httpUrl = z
     }
   }, "Must be an http(s) URL");
 
+const WEBHOOK_EVENTS = ["round.completed", "gate.completed"] as const;
+const eventSchema = z.enum(WEBHOOK_EVENTS);
+const eventsSchema = z
+  .array(eventSchema)
+  .min(1)
+  .max(WEBHOOK_EVENTS.length)
+  .refine((events) => new Set(events).size === events.length, {
+    message: "events must be unique",
+  });
+
 const createSchema = z
   .object({
     url: httpUrl,
     secret: z.string().min(16).max(200).optional(),
     enabled: z.boolean().optional(),
+    events: eventsSchema.optional(),
   })
   .strict();
 
@@ -117,6 +131,7 @@ const patchSchema = z
     url: httpUrl.optional(),
     secret: z.string().min(16).max(200).optional(),
     enabled: z.boolean().optional(),
+    events: eventsSchema.optional(),
   })
   .strict();
 
@@ -169,7 +184,7 @@ app.post(
       url: body.url,
       secret: await encryptCredential(key, plaintext),
       enabled: body.enabled === false ? 0 : 1,
-      eventsJson: JSON.stringify(["round.completed"]),
+      eventsJson: JSON.stringify(body.events ?? ["round.completed"]),
       createdAt: now,
       updatedAt: now,
     };
@@ -216,6 +231,7 @@ app.patch(
     const patch: Partial<ProjectWebhook> = { updatedAt: new Date() };
     if (body.url !== undefined) patch.url = body.url;
     if (body.enabled !== undefined) patch.enabled = body.enabled ? 1 : 0;
+    if (body.events !== undefined) patch.eventsJson = JSON.stringify(body.events);
     let rotatedSecret: string | undefined;
     if (body.secret !== undefined) {
       const key = await credentialKey(services(c).config);
@@ -238,6 +254,56 @@ app.patch(
       detail: { fields: Object.keys(body) },
     });
     return c.json(serialize(updated!, rotatedSecret));
+  },
+);
+
+/** POST /:wid/test — best-effort signed test delivery. Reports the outcome
+ *  without changing the configuration or ever echoing the secret. */
+app.post(
+  "/:wid/test",
+  requireRole("tenant_admin", "project_manager"),
+  demoGuard,
+  async (c) => {
+    const db = dbFor(c);
+    const projectId = c.req.param("id") ?? "";
+    const wid = c.req.param("wid") ?? "";
+    const tenantId = c.get("tenantId");
+
+    if (!(await findOwningProject(db, projectId, tenantId))) {
+      return c.json({ error: "not_found" }, 404);
+    }
+    const hook = await findWebhook(db, wid, projectId);
+    if (!hook) {
+      return c.json({ error: "not_found" }, 404);
+    }
+
+    const outcome = await deliverWebhook(
+      db,
+      services(c).config,
+      tenantId,
+      hook,
+      "webhook.test",
+      { event: "webhook.test", webhook_id: hook.id },
+    );
+    await auditLog(db, {
+      tenantId,
+      projectId,
+      userId: c.get("session").userId,
+      action: "webhook.test",
+      entity: "project_webhook",
+      entityId: hook.id,
+      detail: {
+        delivered: outcome.delivered,
+        status: outcome.status,
+        delivery_id: outcome.delivery_id,
+      },
+    });
+    return c.json({
+      delivered: outcome.delivered,
+      status: outcome.status,
+      delivery_id: outcome.delivery_id,
+      has_secret: hook.secret !== "",
+    });
   },
 );
 

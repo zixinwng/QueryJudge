@@ -4,6 +4,7 @@ import {
   createQcResource,
 } from "./resources/analysis.js";
 import { createExportsResource } from "./resources/exports.js";
+import { createGatesResource } from "./resources/gates.js";
 import { createGoldenTasksResource } from "./resources/golden-tasks.js";
 import { createLlmConfigsResource } from "./resources/llm-configs.js";
 import {
@@ -185,6 +186,7 @@ export function createClient(options: ClientOptions): QueryJudgeClient {
     searchSources: createSearchSourcesResource(request),
     llmConfigs: createLlmConfigsResource(request),
     webhooks: createWebhooksResource(request),
+    gates: createGatesResource(request),
   };
 }
 

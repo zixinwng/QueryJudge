@@ -6,6 +6,7 @@ import {
 import {
   hasCompareOnlyFlags,
   hasDownstreamFlags,
+  hasGateOnlyFlags,
   hasMetricFlags,
   hasRoundFlags,
   hasRoundOnlyFlags,
@@ -13,6 +14,7 @@ import {
   type BaselineFlags,
   type CompareFlags,
   type ExportFlags,
+  type GateFlags,
   type GlobalFlags,
   type RoundFlags,
 } from "./args.js";
@@ -29,6 +31,7 @@ import {
   runExport,
 } from "./commands/export.js";
 import { assertRoundInvocation, runRound } from "./commands/rounds.js";
+import { assertGateInvocation, runGate } from "./commands/gate.js";
 import {
   defaultConfigPath,
   redactToken,
@@ -52,6 +55,7 @@ export type {
   BaselineFlags,
   CompareFlags,
   ExportFlags,
+  GateFlags,
   GlobalFlags,
   RoundFlags,
 } from "./args.js";
@@ -97,6 +101,14 @@ Commands:
   export diff      Diff two rounds of a project as JSON
   baseline save    Save a queryjudge.baseline/v1 snapshot of a done round
   compare          Compare a round with a baseline round or snapshot file
+  gate run         Create an offline regression gate and optionally wait
+  gate status      Show a gate run's status, verdict, and failed checks
+
+Gate options:
+  --project <id>         Project id for gate run
+  --file <path>          Replay JSON body for the gate request
+  --mode fast_llm|hybrid_async  Gate execution mode
+  --wait                 Poll until the gate completes
 
 Export options:
   --project <id>         Project id for labels/performance
@@ -256,6 +268,28 @@ function runCompareCommand(
   });
 }
 
+function runGateCommand(
+  args: string[],
+  flags: GlobalFlags,
+  gateFlags: GateFlags,
+  deps: CliDeps,
+): Promise<number> {
+  // Validate before config resolution so `qj gate` alone is a usage error even
+  // when no config exists.
+  assertGateInvocation(args);
+  const client = deps.client ?? createConfiguredClient(flags, deps);
+  return runGate(args, {
+    client,
+    flags: gateFlags,
+    json: flags.json === true,
+    timeoutMs: flags.timeoutMs ?? DEFAULT_COMMAND_TIMEOUT_MS,
+    intervalMs: flags.intervalMs ?? DEFAULT_POLL_INTERVAL_MS,
+    now: deps.now,
+    sleep: deps.sleep,
+    stdout: deps.stdout,
+  });
+}
+
 function runConfig(
   positionals: string[],
   flags: GlobalFlags,
@@ -353,9 +387,10 @@ export async function main(
     if (
       command !== "round" &&
       command !== "export" &&
+      command !== "gate" &&
       hasRoundFlags(parsed.round)
     ) {
-      throw new UsageError("--project、--name 等选项仅用于 round 和 export 命令。");
+      throw new UsageError("--project、--name 等选项仅用于 round、export 和 gate 命令。");
     }
     if (command === "export" && hasRoundOnlyFlags(parsed.round)) {
       throw new UsageError("--name 等选项仅用于 round 命令。");
@@ -390,6 +425,9 @@ export async function main(
         "--max-score、--limit、--base-round、--target-round 仅用于 export 命令。",
       );
     }
+    if (command !== "gate" && hasGateOnlyFlags(parsed.gate)) {
+      throw new UsageError("--file 和 --mode 仅用于 gate 命令。");
+    }
     if (command === "config") {
       return runConfig([command, ...rest], parsed.flags, deps);
     }
@@ -404,6 +442,9 @@ export async function main(
     }
     if (command === "compare") {
       return await runCompareCommand(rest, parsed.flags, parsed.compare, deps);
+    }
+    if (command === "gate") {
+      return await runGateCommand(rest, parsed.flags, parsed.gate, deps);
     }
     throw new UsageError(`未知子命令: ${command}`);
   } catch (error) {

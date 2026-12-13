@@ -5,6 +5,7 @@ import { createClient } from "@queryjudge/api-client";
 import { loadConfig } from "../src/config.js";
 import { ALL_TOOLS, buildServer } from "../src/server.js";
 import { analysisTools } from "../src/tools/analysis.js";
+import { gatesTools } from "../src/tools/gates.js";
 import { operateDataTools } from "../src/tools/operate-data.js";
 import { operateRoundsTools } from "../src/tools/operate-rounds.js";
 import { participateTools } from "../src/tools/participate.js";
@@ -53,19 +54,20 @@ function firstText(result: Awaited<ReturnType<Client["callTool"]>>): string {
 }
 
 describe("buildServer", () => {
-  it("lists all 53 tools in participate → operateData → operateRounds → analysis order", async () => {
+  it("lists all 55 tools in participate → operateData → operateRounds → gates → analysis order", async () => {
     const { sdk, close } = await connect(createClient(baseConfig));
     try {
       const expectedNames = [
         ...participateTools,
         ...operateDataTools,
         ...operateRoundsTools,
+        ...gatesTools,
         ...analysisTools,
       ].map((tool) => tool.name);
 
       const { tools } = await sdk.listTools();
 
-      expect(tools).toHaveLength(53);
+      expect(tools).toHaveLength(55);
       expect(ALL_TOOLS.map((tool) => tool.name)).toEqual(expectedNames);
       expect(tools.map((tool) => tool.name)).toEqual(expectedNames);
       for (const tool of tools) {
@@ -113,7 +115,7 @@ describe("buildServer", () => {
       expect(firstText(result)).toContain("forbidden");
 
       const { tools } = await sdk.listTools();
-      expect(tools).toHaveLength(53);
+      expect(tools).toHaveLength(55);
     } finally {
       await close();
     }

@@ -7,17 +7,20 @@
 - **目录结构**：
   - `packages/core`：共享领域模型、SQLite（`drizzle/`，当前迁移至 `0018`）与 PG（`drizzle-pg/`）Schema、Hono 路由（`packages/core/src/routes/`）
   - `packages/core/src/gates/`：离线回归门禁领域（请求校验、指标/阈值判定、fast/hybrid 生命周期与完成回调）
+  - `packages/core/src/routes/gates.ts`：门禁 HTTP 接口（`POST/GET /projects/:id/gates`、`GET /gates/:gate_run_id`）；`routes/webhooks.ts` 同时提供事件订阅与 `POST /:wid/test` 测试投递
   - `packages/core/src/judging/`：评分、指纹（`queryHash` NFKC）、症状标签、复用/终局、低分查询（含游标分页）与轮次状态
   - `packages/worker`：Cloudflare Workers + D1 + Queue 宿主
   - `packages/server`：Node.js + SQLite / PostgreSQL 宿主
   - `packages/web`：Vue 3 评估工作台
-  - `packages/api-client` / `packages/cli` / `packages/mcp` / `packages/e2e-mcp`：客户端、CLI、MCP 服务与端到端测试
+  - `packages/api-client` / `packages/cli` / `packages/mcp` / `packages/e2e-mcp`：客户端、CLI（`qj gate run|status`、退出码 0/1/2）、MCP 服务（`create_regression_gate` / `get_regression_gate`）与端到端测试
+  - `scripts/e2e-mcp.mjs`：真实 wrangler + stdio MCP + CLI 的端到端冒烟脚本
   - `openspec/specs/`：基线规格文档（Living Specs）
 - **常用构建与测试命令**：
   - 各包测试：`pnpm -r test`（注：根 `package.json` 无 `test` 脚本，需用 `-r` 或 `--filter`）
   - 构建 PG 版本与迁移校验：`pnpm build:pg`
   - 客户端边界检查：`pnpm check:client-boundary`
   - MCP 端到端测试：`pnpm e2e:mcp`
+  - OpenSpec 严格校验：`openspec validate queryjudge-matrix-readiness --strict`
 
 ---
 

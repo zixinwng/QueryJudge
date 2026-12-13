@@ -63,12 +63,21 @@ export interface CompareFlags extends MetricFlags {
   maxQueryDrop?: number;
 }
 
+/** Flags specific to the `gate` command group. */
+export interface GateFlags {
+  project?: string;
+  file?: string;
+  mode?: "fast_llm" | "hybrid_async";
+  wait?: boolean;
+}
+
 export interface ParsedGlobalArgs {
   flags: GlobalFlags;
   round: RoundFlags;
   export: ExportFlags;
   baseline: BaselineFlags;
   compare: CompareFlags;
+  gate: GateFlags;
   positionals: string[];
   help: boolean;
   version: boolean;
@@ -116,6 +125,11 @@ const COMPARE_OPTIONS = {
   "overall-only": { type: "boolean" },
   "max-drop": { type: "string" },
   "max-query-drop": { type: "string" },
+} as const;
+
+const GATE_OPTIONS = {
+  file: { type: "string" },
+  mode: { type: "string" },
 } as const;
 
 /** True when any round-only flag was supplied. */
@@ -166,6 +180,11 @@ export function hasDownstreamFlags(flags: ExportFlags): boolean {
     flags.baseRound !== undefined ||
     flags.targetRound !== undefined
   );
+}
+
+/** True when a flag that only `gate` understands was supplied. */
+export function hasGateOnlyFlags(flags: GateFlags): boolean {
+  return flags.file !== undefined || flags.mode !== undefined;
 }
 
 function parseTopN(raw: string): number {
@@ -237,6 +256,13 @@ function parseLimit(raw: string): number {
   return value;
 }
 
+function parseGateMode(raw: string): "fast_llm" | "hybrid_async" {
+  if (raw !== "fast_llm" && raw !== "hybrid_async") {
+    throw new UsageError("--mode 必须是 fast_llm 或 hybrid_async");
+  }
+  return raw;
+}
+
 /** Parses a positive number of seconds into milliseconds. */
 function secondsToMs(value: string, option: string): number {
   const seconds = Number(value);
@@ -258,6 +284,7 @@ export function parseGlobalArgs(argv: string[]): ParsedGlobalArgs {
         ...ROUND_OPTIONS,
         ...EXPORT_OPTIONS,
         ...COMPARE_OPTIONS,
+        ...GATE_OPTIONS,
       },
       strict: true,
       allowPositionals: true,
@@ -403,12 +430,27 @@ export function parseGlobalArgs(argv: string[]): ParsedGlobalArgs {
     );
   }
 
+  const gate: GateFlags = {};
+  if (values.project !== undefined) {
+    gate.project = String(values.project);
+  }
+  if (values.file !== undefined) {
+    gate.file = String(values.file);
+  }
+  if (values.mode !== undefined) {
+    gate.mode = parseGateMode(String(values.mode));
+  }
+  if (values.wait === true) {
+    gate.wait = true;
+  }
+
   return {
     flags,
     round,
     export: exportFlags,
     baseline,
     compare,
+    gate,
     positionals,
     help: values.help === true,
     version: values.version === true,

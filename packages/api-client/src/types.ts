@@ -104,24 +104,33 @@ export interface MetricsOptions {
 export interface LowScoreOptions {
   maxScore?: number;
   limit?: number;
+  /** Opaque `next_cursor` from the previous page. */
+  cursor?: string;
+  /** Keep only queries whose aggregated symptom tags include this tag. */
+  symptomTag?: string;
 }
 
 /** One low-scoring query returned by `GET /rounds/:id/low-score-queries`. */
 export interface LowScoreQuery {
   query_id: string;
   query: string;
+  /** Contract hash: sha256 of the NFKC-normalized query text. */
+  query_hash: string;
   avg_score: number;
   top_k_items: Array<{
     rank: number;
     product_id: string;
     title: string;
     grade: number | null;
+    symptom_tags?: string[];
   }>;
   /** Deduplicated non-empty judgment reasons from finalized Top-K pairs. */
   reasons: string[];
   /** True when the round has no pairs at all for this query. */
   zero_result: boolean;
   error_tags: string[];
+  /** Aggregated project-configured symptom tags. */
+  symptom_tags?: string[];
   daily_pv: number | null;
 }
 
@@ -132,6 +141,8 @@ export interface LowScoreQueriesResponse {
   limit: number;
   total: number;
   queries: LowScoreQuery[];
+  /** Present on the extended endpoint; null at the end of the pages. */
+  next_cursor?: string | null;
 }
 
 /** One improved/regressed query in the structured round diff. */
@@ -170,6 +181,10 @@ export interface Webhook {
   id: string;
   url: string;
   enabled: boolean;
+  /** Events this endpoint subscribes to; defaults to `["round.completed"]`. */
+  events?: string[];
+  /** Whether an encrypted signing secret is stored (never the value). */
+  has_secret?: boolean;
   created_at: string;
   updated_at: string;
   /** Present only in create/secret-rotation responses. */
@@ -181,14 +196,34 @@ export interface WebhooksResource {
   list(projectId: string): Promise<{ items: Webhook[] }>;
   create(
     projectId: string,
-    body: { url: string; secret?: string; enabled?: boolean },
+    body: {
+      url: string;
+      secret?: string;
+      enabled?: boolean;
+      events?: string[];
+    },
   ): Promise<Webhook>;
   update(
     projectId: string,
     webhookId: string,
-    body: { url?: string; secret?: string; enabled?: boolean },
+    body: {
+      url?: string;
+      secret?: string;
+      enabled?: boolean;
+      events?: string[];
+    },
   ): Promise<Webhook>;
   delete(projectId: string, webhookId: string): Promise<void>;
+  /** Sends a best-effort signed `webhook.test` delivery. */
+  test(
+    projectId: string,
+    webhookId: string,
+  ): Promise<{
+    delivered: boolean;
+    status: number | null;
+    delivery_id: string;
+    has_secret: boolean;
+  }>;
 }
 
 /** Round and metrics endpoints used by the CLI and MCP. */
@@ -282,8 +317,33 @@ export interface ExportsResource {
 
 /** Project endpoints. */
 export interface ProjectsResource {
-  list(query?: Record<string, QueryValue>): Promise<unknown>;
-  get(projectId: string): Promise<unknown>;
+  list(query?: Record<string, QueryValue>): Promise<{ projects: ProjectSettings[] }>;
+  get(projectId: string): Promise<ProjectSettings>;
+}
+
+/** One project-configured symptom tag. */
+export interface SymptomTagDefinition {
+  key: string;
+  label: string;
+}
+
+/** Project-level symptom-tag vocabulary (CONTRACTS §3.1). */
+export interface SymptomTagsConfig {
+  enabled: boolean;
+  require_below_grade: number | null;
+  tags: SymptomTagDefinition[];
+}
+
+/** Project settings returned by the project endpoints. */
+export interface ProjectSettings {
+  id: string;
+  name: string;
+  gradingConfig: Record<string, unknown>;
+  fingerprintFields: string[];
+  dispatchConfig: Record<string, unknown>;
+  qcConfig: Record<string, unknown>;
+  symptomTagsConfig: SymptomTagsConfig;
+  createdAt: string;
 }
 
 /** Query-library endpoints. */
@@ -345,6 +405,119 @@ export interface LlmConfigsResource {
   ): Promise<unknown>;
 }
 
+/** Offline regression gate mode (CONTRACTS §3.4). */
+export type GateMode = "fast_llm" | "hybrid_async";
+export type GateStatus = "queued" | "running" | "completed" | "failed";
+export type GateVerdict = "pass" | "fail" | "inconclusive";
+export type GateQueryRole = "target" | "guardrail";
+
+/** RulePilot release identity echoed by the gate payload. */
+export interface GateSourceRef {
+  system: string;
+  ruleset_id: string;
+  ruleset_version: string;
+  cluster_ids?: string[];
+}
+
+/** One ranked item submitted for a gate side. */
+export interface GateItemInput {
+  rank: number;
+  product_id: string;
+  title: string;
+  category?: string | null;
+  image_url?: string | null;
+  price?: string | number | null;
+  attrs?: unknown;
+}
+
+/** One query with baseline and candidate result lists. */
+export interface GateQueryInput {
+  query: string;
+  role: GateQueryRole;
+  baseline_items?: GateItemInput[];
+  candidate_items?: GateItemInput[];
+}
+
+/** Gate thresholds; every value is a ratio/number in 0..1. */
+export interface GateThresholds {
+  max_ndcg_drop: number;
+  max_single_query_drop: number;
+  max_zero_result_rate_increase: number;
+  min_improved_target_queries_ratio: number;
+}
+
+/** Body accepted by `POST /projects/:id/gates`. */
+export interface GateCreateBody {
+  idempotency_key: string;
+  source_ref: GateSourceRef;
+  mode: GateMode;
+  baseline_round_id?: string;
+  thresholds?: Partial<GateThresholds>;
+  callback_url?: string;
+  queries: GateQueryInput[];
+}
+
+/** Contract metrics computed for a completed gate. */
+export interface GateMetrics {
+  k: 10;
+  baseline_ndcg: number | null;
+  candidate_ndcg: number | null;
+  ndcg_delta: number | null;
+  zero_result_rate_delta: number;
+  target_improved_ratio: number | null;
+  regressed_query_count: number;
+}
+
+/** One regressed query in a gate verdict. */
+export interface GateRegressedQuery {
+  query_id: string;
+  query: string;
+  role?: GateQueryRole;
+  base_score: number;
+  target_score: number;
+  delta: number;
+}
+
+/** Gate record returned by create/list/detail. */
+export interface GateRecord {
+  gate_run_id: string;
+  project_id: string;
+  mode: GateMode;
+  status: GateStatus;
+  verdict: GateVerdict | null;
+  source_ref: GateSourceRef;
+  baseline_round_id: string | null;
+  candidate_round_id: string | null;
+  thresholds: GateThresholds;
+  metrics: GateMetrics | null;
+  failed_checks: string[];
+  regressed_queries: GateRegressedQuery[];
+  callback_url?: string | null;
+  callback_status?: string | null;
+  error_code?: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Paginated gate list. */
+export interface GateListResponse {
+  items: GateRecord[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+/** Offline regression gate endpoints. */
+export interface GatesResource {
+  create(projectId: string, body: GateCreateBody): Promise<GateRecord>;
+  list(
+    projectId: string,
+    query?: { page?: number; page_size?: number },
+  ): Promise<GateListResponse>;
+  get(gateRunId: string): Promise<GateRecord>;
+}
+
 /** The typed HTTP client returned by {@link createClient}. */
 export interface QueryJudgeClient {
   /**
@@ -396,4 +569,6 @@ export interface QueryJudgeClient {
   llmConfigs: LlmConfigsResource;
   /** Project webhook CRUD endpoints. */
   webhooks: WebhooksResource;
+  /** Offline regression gate endpoints. */
+  gates: GatesResource;
 }

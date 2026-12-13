@@ -739,6 +739,49 @@ try {
   );
   log(`graded_pairs=${metrics.graded_pairs} total_pairs=${metrics.total_pairs}`);
 
+  // Step 5b — regression gate MCP tool chain (standalone hybrid gate).
+  const gateIdempotencyKey = `e2e-gate-${runId}`;
+  const createdGate = await callTool(adminMcp.client, "create_regression_gate", {
+    project_id: project.id,
+    idempotency_key: gateIdempotencyKey,
+    source_ref: {
+      system: "rulepilot",
+      ruleset_id: "rs_e2e",
+      ruleset_version: "rp-e2e-v1",
+    },
+    mode: "hybrid_async",
+    queries: [
+      {
+        query: QUERIES[0].text,
+        role: "target",
+        baseline_items: [],
+        candidate_items: [],
+      },
+    ],
+  });
+  assert(
+    typeof createdGate?.gate_run_id === "string",
+    `create_regression_gate returned no gate_run_id: ${JSON.stringify(createdGate)}`,
+  );
+  assert(
+    createdGate.mode === "hybrid_async",
+    `create_regression_gate mode mismatch: ${JSON.stringify(createdGate)}`,
+  );
+  log(`create_regression_gate → ${createdGate.gate_run_id} (${createdGate.status})`);
+
+  const readGate = await callTool(adminMcp.client, "get_regression_gate", {
+    gate_run_id: createdGate.gate_run_id,
+  });
+  assert(
+    readGate?.gate_run_id === createdGate.gate_run_id,
+    `get_regression_gate id mismatch: ${JSON.stringify(readGate)}`,
+  );
+  assert(
+    readGate.source_ref?.ruleset_version === "rp-e2e-v1",
+    `get_regression_gate source_ref mismatch: ${JSON.stringify(readGate.source_ref)}`,
+  );
+  log(`get_regression_gate → status=${readGate.status} verdict=${readGate.verdict}`);
+
   // Step 6 — finish the round for baseline/compare, then CLI smoke.
   step("step 6/7: finish round + CLI baseline smoke");
 

@@ -3,6 +3,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { ApiClient } from "./client.js";
 import { toErrorResult, toToolResult } from "./result.js";
 import { analysisTools } from "./tools/analysis.js";
+import { gatesTools } from "./tools/gates.js";
 import { operateDataTools } from "./tools/operate-data.js";
 import { operateRoundsTools } from "./tools/operate-rounds.js";
 import { participateTools } from "./tools/participate.js";
@@ -16,7 +17,7 @@ const SERVER_VERSION = "0.2.0";
  * It explains how the three tool groups relate, the participation
  * prerequisites, role requirements, and where analysis should start.
  */
-export const INSTRUCTIONS = `QueryJudge exposes three groups of tools that share one REST API.
+export const INSTRUCTIONS = `QueryJudge exposes four groups of tools that share one REST API.
 
 1. Participation (rater workflow): start_exam, next_exam_question, submit_exam_answer, next_task, submit_task, my_assignments, next_arbitration, submit_arbitration. This is how you do evaluation work. Rating tasks requires an account with the rater role that has passed the project's qualification exam: call start_exam and pass it before calling next_task; while unqualified, next_task returns { task: null, qualification: "required" }. Arbitration tools (next_arbitration, submit_arbitration) are available to arbitrator, tenant_admin, and project_manager roles. When submitting a task with submit_task, any grade below 2 must include a non-empty reason; exam answers may include an optional reason, and arbitration rulings (submit_arbitration) always require a non-empty reason.
 
@@ -24,13 +25,16 @@ export const INSTRUCTIONS = `QueryJudge exposes three groups of tools that share
 
 3. Analysis (read-only reporting): round metrics, round comparisons, query judgments, QC, performance CSV, judgment search, label exports, and audit logs. Start analysis from list_projects, then list_rounds for the chosen project, then get_round_metrics for a round; use the returned ids to drill into queries, judgments, and QC.
 
+4. Regression gates (release decisions): create_regression_gate turns a RulePilot/CI replay into a pass/fail/inconclusive verdict, and get_regression_gate polls it. Both require tenant_admin or project_manager; standalone projects work without any sister-system configuration.
+
 Each tool's description states its role requirement. A 403 response means the current token's role is insufficient — use a token for an account with the right role, or ask a project administrator for access.`;
 
-/** All tools, in the public catalog order: participate → operateData → operateRounds → analysis. */
+/** All tools, in the public catalog order: participate → operateData → operateRounds → gates → analysis. */
 export const ALL_TOOLS: ToolDef[] = [
   ...participateTools,
   ...operateDataTools,
   ...operateRoundsTools,
+  ...gatesTools,
   ...analysisTools,
 ];
 

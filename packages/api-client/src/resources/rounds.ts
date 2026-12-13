@@ -83,6 +83,8 @@ export function createRoundsResource(request: RequestFn): RoundsResource {
           query: {
             max_score: opts?.maxScore,
             limit: opts?.limit,
+            cursor: opts?.cursor,
+            symptom_tag: opts?.symptomTag,
           },
         },
       );
