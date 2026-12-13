@@ -70,6 +70,7 @@ export function buildRuntime(
       credentialKey: config.credentialKey,
       demoMode: config.demoMode,
       demoResetToken: config.demoResetToken,
+      demoGuardEnabled: config.demoGuardEnabled,
       secureCookies: config.cookieSecure,
     },
     queues,

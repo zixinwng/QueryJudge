@@ -125,6 +125,20 @@ describe("demo write guard", () => {
     expect(patch.status).toBe(200);
   });
 
+  it("DEMO_GUARD=false lets a local demo instance write for demo accounts", async () => {
+    const relaxedEnv = { ...DEMO_ENV, DEMO_GUARD: "false" } as Env;
+    const cookie = await loginDemo(relaxedEnv);
+    const headers = { "Content-Type": "application/json", cookie };
+
+    const patch = await app.request(
+      `${BASE}/api/projects/${DEMO_PROJECT_ID}`,
+      { method: "PATCH", headers, body: JSON.stringify({ name: "本地放开写守卫" }) },
+      relaxedEnv,
+    );
+    expect(patch.status).toBe(200);
+    expect(await patch.json()).toMatchObject({ name: "本地放开写守卫" });
+  });
+
   it("blocks api token management for the demo account in demo mode", async () => {
     const cookie = await loginDemo(DEMO_ENV);
     const res = await app.request(

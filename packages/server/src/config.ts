@@ -18,6 +18,8 @@ export interface ServerConfig {
   credentialKey?: string;
   demoMode: boolean;
   demoResetToken?: string;
+  /** Demo write guard for shared demo accounts; only DEMO_GUARD=false disables. */
+  demoGuardEnabled?: boolean;
   scoringConcurrency: number;
   cookieSecure: boolean;
 }
@@ -68,6 +70,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     credentialKey: optional(env.CREDENTIAL_KEY),
     demoMode: env.DEMO_MODE === "true",
     demoResetToken: optional(env.DEMO_RESET_TOKEN),
+    demoGuardEnabled: env.DEMO_GUARD !== "false",
     scoringConcurrency: positiveInteger("SCORING_CONCURRENCY", env.SCORING_CONCURRENCY, 2),
     // Only the literal "false" disables Secure; anything else (including
     // unset) keeps the safe default for Cloudflare and TLS deployments.

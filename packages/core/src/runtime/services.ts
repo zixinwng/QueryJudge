@@ -7,6 +7,9 @@ export interface CoreConfig {
   credentialKey?: string;
   demoMode: boolean;
   demoResetToken?: string;
+  /** Block destructive writes from the shared demo accounts. Defaults to true;
+   *  only a literal DEMO_GUARD=false on a local demo instance disables it. */
+  demoGuardEnabled?: boolean;
   /** Emit `Secure` on the session cookie. Defaults to true; set to false only
    *  for plain-HTTP self-hosting on a trusted network. */
   secureCookies?: boolean;

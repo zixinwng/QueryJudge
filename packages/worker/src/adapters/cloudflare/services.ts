@@ -23,6 +23,7 @@ export function buildServices(env: Env): Services {
     credentialKey: env.CREDENTIAL_KEY,
     demoMode: env.DEMO_MODE === "true",
     demoResetToken: env.DEMO_RESET_TOKEN,
+    demoGuardEnabled: env.DEMO_GUARD !== "false",
   };
 
   return {

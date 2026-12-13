@@ -53,6 +53,13 @@ describe("loadConfig", () => {
     expect(loadConfig({ COOKIE_SECURE: "false" }).cookieSecure).toBe(false);
   });
 
+  it("enables the demo write guard unless DEMO_GUARD is the literal false", () => {
+    expect(loadConfig({}).demoGuardEnabled).toBe(true);
+    expect(loadConfig({ DEMO_GUARD: "FALSE" }).demoGuardEnabled).toBe(true);
+    expect(loadConfig({ DEMO_GUARD: "0" }).demoGuardEnabled).toBe(true);
+    expect(loadConfig({ DEMO_GUARD: "false" }).demoGuardEnabled).toBe(false);
+  });
+
   it("rejects a non-numeric port", () => {
     expect(() => loadConfig({ PORT: "http" })).toThrow(/PORT/);
   });

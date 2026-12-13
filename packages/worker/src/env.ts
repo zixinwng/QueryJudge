@@ -31,4 +31,7 @@ export interface Env {
   // Bearer secret for the manual demo reset endpoint. Unset → the endpoint
   // answers 503 demo_reset_not_configured.
   DEMO_RESET_TOKEN?: string;
+  // Demo write guard for the shared demo accounts. Unset/anything but "false"
+  // keeps it on; local demo instances may set DEMO_GUARD=false to allow edits.
+  DEMO_GUARD?: string;
 }

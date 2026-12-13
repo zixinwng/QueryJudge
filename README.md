@@ -17,6 +17,7 @@
 - 运行台焦点优先活动轮次；下方「最近草稿」卡可直达 R6 的失效确认队列。首屏健康卡、深入分析质量卡与轮次详情 QC 卡按模式切换口径：级联显示第二票一致率，人工 / 人机显示人工双评一致率，AI 双评显示 AI 双评一致率
 - 成员管理与销毁性操作（删项目、改配置等）被角色与写守卫拦截；演示数据每日 03:17 (UTC) 自动重置，访客产生的数据随之清除
 - 只有官方 demo 环境启用演示逻辑：Cloudflare 侧的 `DEMO_MODE` 只写在 `wrangler.toml` 的 `[env.demo]` 块，默认 `wrangler deploy` 的实例，以及 Node 自部署（`DEMO_MODE` 默认 `false`），都没有演示端点、定时重置与写守卫
+- 本地调试若要以 `DEMO_MODE=true` 启动又需要演示账号修改项目配置等写操作，可显式设置 `DEMO_GUARD=false` 关闭写守卫；官方 Demo 不设置该变量，默认拦截不变
 - demo 模式的密码哈希使用 PBKDF2-SHA256（1,000 次）以适配 Workers Free 的 10ms CPU 限制；仅适用于公开共享的 demo 账号，禁止用于真实租户
 
 ## 特性矩阵
@@ -83,6 +84,7 @@ docker run -d --name queryjudge -p 3000:3000 \
 | `MASTER_KEY` | 空 | 预留（后续版本敏感凭证），当前无消费方 |
 | `DEMO_MODE` | `false` | 演示数据播种、每日重置与轻量 demo 密码哈希；仅限公开演示实例，禁止用于真实租户 |
 | `DEMO_RESET_TOKEN` | 无 | 演示重置端点令牌 |
+| `DEMO_GUARD` | `true` | 演示账号写守卫；仅字面 `false` 关闭（本地 Demo 调试用），官方 Demo 保持默认 |
 | `SCORING_CONCURRENCY` | `2` | 进程内抓取 + LLM 两个队列**共享**的任务并发上限（正整数，同一时刻两个队列在跑的任务数合计不超过它） |
 | `COOKIE_SECURE` | `true` | 会话 cookie 是否带 `Secure`；仅当值**字面为** `false` 时关闭（仅供可信内网的纯 HTTP 部署） |
 

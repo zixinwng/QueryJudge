@@ -35,6 +35,7 @@ describe("buildRuntime", () => {
       credentialKey: undefined,
       demoMode: false,
       demoResetToken: undefined,
+      demoGuardEnabled: true,
       secureCookies: true,
     });
   });
@@ -50,8 +51,18 @@ describe("buildRuntime", () => {
       credentialKey: "credential-key",
       demoMode: true,
       demoResetToken: undefined,
+      demoGuardEnabled: true,
       secureCookies: true,
     });
+  });
+
+  it("maps the demo guard toggle into core config", () => {
+    const runtime = buildRuntime(
+      loadConfig({ DEMO_MODE: "true", DEMO_GUARD: "false" }),
+      db,
+      createSessionStore(raw),
+    );
+    expect(runtime.services.config.demoGuardEnabled).toBe(false);
   });
 
   it("maps the cookie Secure toggle into core config", () => {

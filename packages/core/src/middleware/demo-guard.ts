@@ -19,8 +19,10 @@ const DEMO_ACCOUNT_IDS: ReadonlySet<string> = new Set([
  */
 export const demoGuard = createMiddleware<AppEnv>(async (c, next) => {
   const userId = c.get("session")?.userId;
+  const config = services(c).config;
   if (
-    isDemoMode(services(c).config) &&
+    isDemoMode(config) &&
+    config.demoGuardEnabled !== false &&
     userId !== undefined &&
     DEMO_ACCOUNT_IDS.has(userId)
   ) {

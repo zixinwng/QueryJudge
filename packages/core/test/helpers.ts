@@ -39,6 +39,7 @@ export type Env = {
   AI?: WorkersAiRunner;
   DEMO_MODE?: string;
   DEMO_RESET_TOKEN?: string;
+  DEMO_GUARD?: string;
   TEST_MIGRATIONS: TestMigration[];
 };
 
@@ -170,6 +171,7 @@ export function servicesFor(envLike: Env): Services {
       credentialKey: envLike.CREDENTIAL_KEY,
       demoMode: envLike.DEMO_MODE === "true",
       demoResetToken: envLike.DEMO_RESET_TOKEN,
+      demoGuardEnabled: envLike.DEMO_GUARD !== "false",
     },
     queues: {
       searchFetch: envLike.SEARCH_FETCH,
