@@ -9,6 +9,8 @@ import ApiTokensPage from "./pages/ApiTokensPage.vue";
 import ArbitrationPage from "./pages/ArbitrationPage.vue";
 import DashboardPage from "./pages/DashboardPage.vue";
 import ExamPage from "./pages/ExamPage.vue";
+import GateDetailPage from "./pages/GateDetailPage.vue";
+import GatesPage from "./pages/GatesPage.vue";
 import LandingPage from "./pages/LandingPage.vue";
 import NewLandingV3Page from "./pages/NewLandingV3Page.vue";
 import ForbiddenPage from "./pages/ForbiddenPage.vue";
@@ -20,6 +22,7 @@ import MyRecordsPage from "./pages/MyRecordsPage.vue";
 import PerformancePage from "./pages/PerformancePage.vue";
 import ProjectEmptyPage from "./pages/ProjectEmptyPage.vue";
 import ProjectManagementPage from "./pages/ProjectManagementPage.vue";
+import ProjectSettingsPage from "./pages/ProjectSettingsPage.vue";
 import QueriesPage from "./pages/QueriesPage.vue";
 import QuerySetsPage from "./pages/QuerySetsPage.vue";
 import RatingPage from "./pages/RatingPage.vue";
@@ -28,6 +31,7 @@ import RoundRedirectPage from "./pages/RoundRedirectPage.vue";
 import RoundsPage from "./pages/RoundsPage.vue";
 import SearchSourcesPage from "./pages/SearchSourcesPage.vue";
 import SetupPage from "./pages/SetupPage.vue";
+import WebhooksPage from "./pages/WebhooksPage.vue";
 import { useAuthStore } from "./stores/auth";
 import { useCurrentProjectStore } from "./stores/currentProject";
 
@@ -130,6 +134,21 @@ export const router = createRouter({
         },
         { path: "projects/:id/rounds", component: RoundsPage },
         { path: "projects/:id/rounds/:roundId", component: RoundDetailPage },
+        {
+          path: "projects/:id/webhooks",
+          component: WebhooksPage,
+          meta: { roles: ["tenant_admin", "project_manager"] },
+        },
+        {
+          path: "projects/:id/gates",
+          component: GatesPage,
+          meta: { roles: ["tenant_admin", "project_manager"] },
+        },
+        {
+          path: "projects/:id/gates/:gateId",
+          component: GateDetailPage,
+          meta: { roles: ["tenant_admin", "project_manager"] },
+        },
         { path: "projects/:id/golden", component: GoldenBankPage, meta: { roles: ["tenant_admin", "project_manager"] } },
         { path: "projects/:id/search-sources", component: SearchSourcesPage, meta: { roles: ["tenant_admin", "project_manager"] } },
         { path: "projects/:id/llm-configs", component: LlmConfigsPage, meta: { roles: ["tenant_admin", "project_manager"] } },
@@ -142,6 +161,11 @@ export const router = createRouter({
         {
           path: "settings/projects",
           component: ProjectManagementPage,
+          meta: { roles: ["tenant_admin", "project_manager"] },
+        },
+        {
+          path: "settings/projects/:id",
+          component: ProjectSettingsPage,
           meta: { roles: ["tenant_admin", "project_manager"] },
         },
         { path: "settings/tokens", component: ApiTokensPage },

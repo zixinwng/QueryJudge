@@ -14,6 +14,17 @@ import {
   MetricTile,
   SectionHeader,
 } from "../ui";
+import {
+  buildLowScoreCsv,
+  buildLowScoreJson,
+  downloadText,
+  type LowScoreExportPayload,
+} from "../utils/reportExport";
+import {
+  DEFAULT_SYMPTOM_TAGS_CONFIG,
+  normalizeSymptomTagsConfig,
+  type SymptomTagsConfig,
+} from "../utils/symptomTags";
 
 const { t } = useI18n();
 const auth = useAuthStore();
@@ -90,6 +101,141 @@ const siblingRounds = ref<SiblingRound[]>([]);
 const baselineRoundId = ref("");
 const baselineReport = ref<MetricsReport | null>(null);
 const baselineCompare = ref<CompareSummary | null>(null);
+
+const symptomConfig = ref<SymptomTagsConfig>({
+  ...DEFAULT_SYMPTOM_TAGS_CONFIG,
+  tags: [],
+});
+const allLowScore = ref<LowScoreExportPayload | null>(null);
+const lowScore = ref<LowScoreExportPayload | null>(null);
+const lowScoreLoading = ref(false);
+const lowScoreError = ref("");
+const tagFilter = ref("");
+
+interface DistributionRow {
+  key: string;
+  label: string;
+  count: number;
+  share: number;
+}
+
+function tagLabel(key: string): string {
+  return symptomConfig.value.tags.find((tag) => tag.key === key)?.label ?? key;
+}
+
+const distribution = computed<DistributionRow[]>(() => {
+  const counts = new Map<string, number>();
+  let taggedQueries = 0;
+  for (const query of allLowScore.value?.queries ?? []) {
+    const keys = [...new Set(query.symptom_tags ?? [])];
+    if (keys.length > 0) taggedQueries += 1;
+    for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([key, count]) => ({
+      key,
+      label: tagLabel(key),
+      count,
+      share: taggedQueries === 0 ? 0 : count / taggedQueries,
+    }))
+    .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+});
+
+const taggedQueryCount = computed(() =>
+  (allLowScore.value?.queries ?? []).filter((query) => (query.symptom_tags ?? []).length > 0)
+    .length,
+);
+
+const tagOptions = computed(() => [
+  { value: "", label: t("page.roundDetail.report.symptomAll") },
+  ...distribution.value.map((row) => ({ value: row.key, label: row.label })),
+]);
+
+function distributionPercent(share: number): string {
+  return `${(share * 100).toFixed(0)}%`;
+}
+
+async function fetchLowScore(symptomTag: string): Promise<LowScoreExportPayload> {
+  const collected: LowScoreExportPayload["queries"] = [];
+  let first: LowScoreExportPayload | null = null;
+  let cursor: string | null = null;
+  // Follow the stable cursor until exhausted (bounded to avoid an unbounded
+  // report request); the distribution and exports must cover the same set
+  // the API paginates, not just the first page.
+  for (let page = 0; page < 5; page += 1) {
+    const params = new URLSearchParams({ limit: "200" });
+    if (symptomTag !== "") params.set("symptom_tag", symptomTag);
+    if (cursor !== null) params.set("cursor", cursor);
+    const data = await api<LowScoreExportPayload>(
+      `/api/rounds/${props.roundId}/low-score-queries?${params}`,
+    );
+    if (first === null) first = data;
+    collected.push(...data.queries);
+    cursor = data.next_cursor ?? null;
+    if (cursor === null) break;
+  }
+  return {
+    round_id: first?.round_id ?? props.roundId,
+    max_score: first?.max_score ?? 1.5,
+    limit: first?.limit ?? 200,
+    total: first?.total ?? collected.length,
+    next_cursor: cursor,
+    queries: collected,
+  };
+}
+
+async function loadSymptomConfig(): Promise<void> {
+  if (!props.projectId) return;
+  try {
+    const project = await api<{ symptomTagsConfig?: unknown }>(
+      `/api/projects/${props.projectId}`,
+    );
+    symptomConfig.value = normalizeSymptomTagsConfig(project.symptomTagsConfig);
+  } catch {
+    symptomConfig.value = { ...DEFAULT_SYMPTOM_TAGS_CONFIG, tags: [] };
+  }
+}
+
+async function loadLowScore(): Promise<void> {
+  if (!props.projectId) return;
+  lowScoreLoading.value = true;
+  lowScoreError.value = "";
+  try {
+    const all = await fetchLowScore("");
+    allLowScore.value = all;
+    lowScore.value =
+      tagFilter.value === "" ? all : await fetchLowScore(tagFilter.value);
+  } catch {
+    lowScoreError.value = t("page.roundDetail.report.symptomLoadError");
+    allLowScore.value = null;
+    lowScore.value = null;
+  } finally {
+    lowScoreLoading.value = false;
+  }
+}
+
+function onTagFilterChange(value: string | string[]): void {
+  tagFilter.value = Array.isArray(value) ? (value[0] ?? "") : value;
+  void loadLowScore();
+}
+
+function exportLowScoreJson(): void {
+  if (!lowScore.value) return;
+  downloadText(
+    `round-${props.roundId}-low-score.json`,
+    buildLowScoreJson(lowScore.value),
+    "application/json",
+  );
+}
+
+function exportLowScoreCsv(): void {
+  if (!lowScore.value) return;
+  downloadText(
+    `round-${props.roundId}-low-score.csv`,
+    buildLowScoreCsv(lowScore.value.queries),
+    "text/csv",
+  );
+}
 
 const baselineOptions = computed(() =>
   siblingRounds.value
@@ -325,6 +471,7 @@ watch(
   () => {
     if (canManage.value) {
       void load();
+      void loadLowScore();
       if (baselineRoundId.value) {
         void Promise.allSettled([loadBaselineMetrics(), loadBaselineCompare()]);
       }
@@ -335,6 +482,7 @@ watch(
 onMounted(() => {
   if (canManage.value) {
     void load().then(() => loadSiblingRounds());
+    void loadSymptomConfig().then(() => loadLowScore());
   }
 });
 </script>
@@ -465,6 +613,58 @@ onMounted(() => {
         <p v-else class="report-empty">{{ t("page.roundDetail.report.noData") }}</p>
       </div>
 
+      <div class="symptom-distribution">
+        <div class="symptom-distribution__head">
+          <h3 class="report-section-title">{{ t("page.roundDetail.report.symptomTitle") }}</h3>
+          <div class="symptom-distribution__actions">
+            <AppSelect
+              class="symptom-filter"
+              :model-value="tagFilter"
+              :options="tagOptions"
+              @update:model-value="onTagFilterChange"
+            />
+            <AppButton
+              variant="ghost"
+              size="sm"
+              :disabled="!lowScore"
+              @click="exportLowScoreJson"
+            >
+              {{ t("page.roundDetail.report.exportJson") }}
+            </AppButton>
+            <AppButton
+              variant="ghost"
+              size="sm"
+              :disabled="!lowScore"
+              @click="exportLowScoreCsv"
+            >
+              {{ t("page.roundDetail.report.exportCsv") }}
+            </AppButton>
+          </div>
+        </div>
+        <p class="symptom-distribution__hint">
+          {{ t("page.roundDetail.report.symptomTagged", { count: taggedQueryCount }) }}
+        </p>
+        <p v-if="lowScoreError" class="symptom-distribution__error">{{ lowScoreError }}</p>
+        <AppSkeleton v-else-if="lowScoreLoading && !allLowScore" :rows="2" />
+        <div v-else-if="distribution.length > 0" class="symptom-distribution__rows">
+          <div
+            v-for="row in distribution"
+            :key="row.key"
+            class="symptom-distribution-row"
+            :data-tag="row.key"
+          >
+            <span class="symptom-distribution-row__label">{{ row.label }}</span>
+            <span class="symptom-distribution-row__bar" aria-hidden="true">
+              <span :style="{ width: `${row.share * 100}%` }" />
+            </span>
+            <span class="symptom-distribution-row__value">
+              {{ row.count }} · {{ distributionPercent(row.share) }}
+            </span>
+          </div>
+        </div>
+        <p v-else class="report-empty">{{ t("page.roundDetail.report.symptomEmpty") }}</p>
+      </div>
+
       <div v-if="categoryRows.length > 0" class="report-drill">
         <h3 class="report-section-title">{{ t("page.roundDetail.report.drillCategoryTitle") }}</h3>
         <DataTable :columns="drillColumns" :rows="categoryTableRows">
@@ -584,6 +784,78 @@ onMounted(() => {
   color: var(--warning-on-tint);
   font-size: 12px;
 }
+.symptom-distribution {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.symptom-distribution__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.symptom-distribution__head .report-section-title {
+  margin: 0;
+}
+.symptom-distribution__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.symptom-filter {
+  width: 180px;
+}
+.symptom-distribution__hint {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+.symptom-distribution__error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+.symptom-distribution__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.symptom-distribution-row {
+  display: grid;
+  grid-template-columns: minmax(0, 160px) minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: 12px;
+}
+.symptom-distribution-row__label {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.symptom-distribution-row__bar {
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--line);
+  overflow: hidden;
+}
+.symptom-distribution-row__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.symptom-distribution-row__value {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
 .report-drill {
   display: flex;
   flex-direction: column;
@@ -620,6 +892,19 @@ onMounted(() => {
   }
   .report-select {
     width: 100%;
+  }
+  .symptom-distribution__head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .symptom-filter {
+    width: 100%;
+  }
+  .symptom-distribution-row {
+    grid-template-columns: minmax(0, 1fr) 76px;
+  }
+  .symptom-distribution-row__bar {
+    display: none;
   }
 }
 </style>

@@ -67,7 +67,7 @@ const columns = computed(() => [
   {
     key: "actions",
     label: t("page.projects.colActions"),
-    width: 170,
+    width: 250,
     align: "right" as const,
     mobile: { action: true },
   },
@@ -205,6 +205,15 @@ function openProject(row: Project): void {
   void router.push(`/projects/${row.id}/rounds`);
 }
 
+function openSettings(row: Project): void {
+  currentProject.setCurrent(row.id);
+  void router.push(`/settings/projects/${row.id}`);
+}
+
+function onSettingsRow(row: Record<string, unknown>): void {
+  openSettings(asProject(row));
+}
+
 function onRowClick(row: Record<string, unknown>): void {
   openProject(asProject(row));
 }
@@ -259,6 +268,9 @@ onMounted(load);
       </template>
       <template #cell-actions="{ row }">
         <div class="row-actions" @click.stop>
+          <AppButton variant="ghost" size="sm" @click.stop="onSettingsRow(row)">
+            {{ t("page.projects.settings") }}
+          </AppButton>
           <AppButton variant="ghost" size="sm" @click.stop="onRenameRow(row)">
             {{ t("page.projects.rename") }}
           </AppButton>

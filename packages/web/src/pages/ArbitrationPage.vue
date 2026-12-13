@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 
+import { api } from "../api/client";
+import SymptomTagChips from "../components/SymptomTagChips.vue";
 import { useArbitrationStore } from "../stores/arbitration";
 import {
   AppButton,
@@ -15,6 +17,13 @@ import {
   SectionHeader,
   TaskShell,
 } from "../ui";
+import {
+  DEFAULT_SYMPTOM_TAGS_CONFIG,
+  normalizeSymptomTagsConfig,
+  selectedSubmissionTags,
+  tagsForGrade,
+  type SymptomTagsConfig,
+} from "../utils/symptomTags";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -23,6 +32,26 @@ const store = useArbitrationStore();
 /** Grade chosen for the current case; reset whenever a new case arrives. */
 const selectedGrade = ref<number | null>(null);
 const reason = ref("");
+const selectedTags = ref<string[]>([]);
+
+/** Project tag vocabulary; a failed read degrades to "tags disabled". */
+const symptomConfig = ref<SymptomTagsConfig>({
+  ...DEFAULT_SYMPTOM_TAGS_CONFIG,
+  tags: [],
+});
+
+const visibleTags = computed(() =>
+  selectedGrade.value === null ? [] : tagsForGrade(symptomConfig.value, selectedGrade.value),
+);
+
+async function loadSymptomConfig(id: string): Promise<void> {
+  try {
+    const project = await api<{ symptomTagsConfig?: unknown }>(`/api/projects/${id}`);
+    symptomConfig.value = normalizeSymptomTagsConfig(project.symptomTagsConfig);
+  } catch {
+    symptomConfig.value = { ...DEFAULT_SYMPTOM_TAGS_CONFIG, tags: [] };
+  }
+}
 
 /** Session-local completed count; it only grows while this page is mounted. */
 const sessionCount = ref(0);
@@ -53,12 +82,18 @@ const canSubmit = computed(
 function selectGrade(grade: number): void {
   if (store.submitting) return;
   selectedGrade.value = grade;
+  const allowed = new Set(tagsForGrade(symptomConfig.value, grade).map((tag) => tag.key));
+  selectedTags.value = selectedTags.value.filter((key) => allowed.has(key));
   if (store.error === "reason_required") store.clearError();
 }
 
 async function onSubmit(): Promise<void> {
   if (!canSubmit.value || selectedGrade.value === null) return;
-  await store.submit(selectedGrade.value, reason.value);
+  await store.submit(
+    selectedGrade.value,
+    reason.value,
+    selectedSubmissionTags(symptomConfig.value, selectedGrade.value, selectedTags.value),
+  );
   if (store.error === null) {
     sessionCount.value += 1;
     showSubmitted();
@@ -91,6 +126,12 @@ const errorText = computed(() => {
       return t("page.arbitration.error.notArbitration");
     case "forbidden":
       return t("page.arbitration.error.forbidden");
+    case "invalid_symptom_tag":
+      return t("page.symptomTags.error.invalid");
+    case "symptom_tag_required":
+      return t("page.symptomTags.error.required");
+    case "symptom_tags_disabled":
+      return t("page.symptomTags.error.disabled");
     case "submit_error":
       return t("page.arbitration.error.submit");
     default:
@@ -128,18 +169,23 @@ function onKeydown(e: KeyboardEvent): void {
 watch(currentCase, () => {
   selectedGrade.value = null;
   reason.value = "";
+  selectedTags.value = [];
 });
 
 onMounted(() => {
   window.addEventListener("keydown", onKeydown);
   void store.start(projectId.value);
+  void loadSymptomConfig(projectId.value);
 });
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
   if (toastTimer) clearTimeout(toastTimer);
 });
 watch(projectId, (id) => {
-  if (id) void store.start(id);
+  if (id) {
+    void store.start(id);
+    void loadSymptomConfig(id);
+  }
 });
 </script>
 
@@ -220,6 +266,15 @@ watch(projectId, (id) => {
           <div class="grade-hint">{{ t("page.arbitration.gradeHint", { max: gradeHintMax }) }}</div>
 
           <template v-if="selectedGrade !== null">
+            <div v-if="visibleTags.length > 0" class="symptom-tags-block">
+              <label class="reason-label">{{ t("page.symptomTags.label") }}</label>
+              <SymptomTagChips
+                v-model="selectedTags"
+                :tags="visibleTags"
+                :disabled="store.submitting"
+              />
+              <div class="symptom-tags-hint">{{ t("page.symptomTags.hint") }}</div>
+            </div>
             <label class="reason-label" for="arbitration-reason">
               {{ t("page.arbitration.reasonLabel") }}
             </label>
@@ -368,6 +423,18 @@ watch(projectId, (id) => {
 .reason-label {
   color: var(--text-muted);
   font-size: 13px;
+}
+
+.symptom-tags-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.symptom-tags-hint {
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .reason-error {

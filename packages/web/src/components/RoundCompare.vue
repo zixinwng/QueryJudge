@@ -17,6 +17,7 @@ import {
   SectionHeader,
 } from "../ui";
 import JudgmentDrilldown from "./JudgmentDrilldown.vue";
+import { downloadText } from "../utils/reportExport";
 
 const { t } = useI18n();
 const auth = useAuthStore();
@@ -71,6 +72,8 @@ const k = ref(10);
 const compare = ref<CompareResult | null>(null);
 const loading = ref(false);
 const loadError = ref("");
+const diffExporting = ref(false);
+const diffExportError = ref("");
 
 interface DrillTarget {
   roundId: string;
@@ -234,6 +237,28 @@ function onRoundChange(value: string | string[]): void {
   void loadCompare();
 }
 
+/** Downloads the server-computed structured diff for the active A/B pair. */
+async function exportDiff(): Promise<void> {
+  if (!compare.value) return;
+  diffExporting.value = true;
+  diffExportError.value = "";
+  const { a, b } = compare.value;
+  try {
+    const diff = await api<unknown>(
+      `/api/projects/${props.projectId}/rounds/diff?base_round_id=${a.round_id}&target_round_id=${b.round_id}`,
+    );
+    downloadText(
+      `round-diff-${a.round_id}-${b.round_id}.json`,
+      JSON.stringify(diff, null, 2),
+      "application/json",
+    );
+  } catch {
+    diffExportError.value = t("page.roundDetail.compare.diffExportError");
+  } finally {
+    diffExporting.value = false;
+  }
+}
+
 function onKChange(value: string | string[]): void {
   const raw = Array.isArray(value) ? value[0] : value;
   const next = Number(raw);
@@ -320,7 +345,18 @@ onMounted(() => {
           @update:model-value="onKChange"
         />
       </div>
+      <AppButton
+        class="diff-export"
+        variant="ghost"
+        size="sm"
+        :disabled="!compare"
+        :loading="diffExporting"
+        @click="exportDiff"
+      >
+        {{ t("page.roundDetail.compare.diffExport") }}
+      </AppButton>
     </div>
+    <p v-if="diffExportError" class="diff-export-error">{{ diffExportError }}</p>
 
     <AppSkeleton v-if="roundsLoading" :rows="2" />
     <ErrorState
@@ -514,6 +550,11 @@ onMounted(() => {
   color: var(--text-faint);
   font-size: 12px;
   line-height: 1.6;
+}
+.diff-export-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12px;
 }
 .delta-up {
   color: var(--success);

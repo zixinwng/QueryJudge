@@ -4,6 +4,13 @@ import { useI18n } from "vue-i18n";
 
 import { reasonRequired } from "../stores/rating";
 import { AppButton, GradeScale, QueryProductCard } from "../ui";
+import {
+  normalizeSymptomTagsConfig,
+  selectedSubmissionTags,
+  tagsForGrade,
+  type SymptomTagsConfig,
+} from "../utils/symptomTags";
+import SymptomTagChips from "./SymptomTagChips.vue";
 
 /** Product snapshot shown next to the query. `null` means the snapshot is
  * missing (possible for golden/exam tasks); a placeholder is shown. */
@@ -33,15 +40,23 @@ const props = defineProps<{
   submittingLabel: string;
   reasonLabel: string;
   reasonPlaceholder: string;
+  /** Project symptom-tag vocabulary; omitted means tags stay hidden. */
+  symptomConfig?: SymptomTagsConfig;
 }>();
 
 const emit = defineEmits<{
-  submit: [grade: number, reason: string];
+  submit: [grade: number, reason: string, symptomTags: string[]];
 }>();
 
 /** Grade chosen for the current item; reset whenever taskKey changes. */
 const selectedGrade = ref<number | null>(null);
 const reason = ref("");
+const selectedTags = ref<string[]>([]);
+
+const symptomConfig = computed(() => normalizeSymptomTagsConfig(props.symptomConfig));
+const visibleTags = computed(() =>
+  selectedGrade.value === null ? [] : tagsForGrade(symptomConfig.value, selectedGrade.value),
+);
 
 /** Highest selectable grade for the keyboard hint; falls back to the
  *  conventional 4-level scale when a caller has no levels data. */
@@ -63,11 +78,18 @@ const canSubmit = computed(
 function selectGrade(grade: number): void {
   if (props.submitting) return;
   selectedGrade.value = grade;
+  const allowed = new Set(tagsForGrade(symptomConfig.value, grade).map((tag) => tag.key));
+  selectedTags.value = selectedTags.value.filter((key) => allowed.has(key));
 }
 
 function onSubmit(): void {
   if (!canSubmit.value || selectedGrade.value === null) return;
-  emit("submit", selectedGrade.value, reason.value);
+  emit(
+    "submit",
+    selectedGrade.value,
+    reason.value,
+    selectedSubmissionTags(symptomConfig.value, selectedGrade.value, selectedTags.value),
+  );
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -102,6 +124,7 @@ watch(
   () => {
     selectedGrade.value = null;
     reason.value = "";
+    selectedTags.value = [];
   },
 );
 
@@ -137,6 +160,16 @@ onBeforeUnmount(() => {
       />
     </div>
     <div class="grade-hint">{{ t("page.rating.gradeHint", { max: gradeHintMax }) }}</div>
+
+    <template v-if="visibleTags.length > 0">
+      <div class="symptom-tags-label">{{ t("page.symptomTags.label") }}</div>
+      <SymptomTagChips
+        v-model="selectedTags"
+        :tags="visibleTags"
+        :disabled="submitting"
+      />
+      <div class="symptom-tags-hint">{{ t("page.symptomTags.hint") }}</div>
+    </template>
 
     <template v-if="selectedGrade !== null && reasonRequired(selectedGrade)">
       <label class="reason-label" for="grading-reason">{{ reasonLabel }}</label>
@@ -207,6 +240,19 @@ onBeforeUnmount(() => {
   margin-top: var(--space-2);
   color: var(--text-faint);
   font-size: 12px;
+}
+
+.symptom-tags-label {
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.symptom-tags-hint {
+  margin-top: var(--space-2);
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .reason-label {

@@ -25,6 +25,8 @@ export interface ArbitrationCase {
  * - submit_error: submission failed for an unclassified reason.
  * - invalid_grade / reason_required / not_arbitration / forbidden: mapped
  *   verbatim from the submit endpoint.
+ * - invalid_symptom_tag / symptom_tag_required / symptom_tags_disabled:
+ *   project tag-vocabulary violations returned by the same endpoint.
  */
 export type ArbitrationErrorCode =
   | "load_error"
@@ -32,13 +34,19 @@ export type ArbitrationErrorCode =
   | "invalid_grade"
   | "reason_required"
   | "not_arbitration"
-  | "forbidden";
+  | "forbidden"
+  | "invalid_symptom_tag"
+  | "symptom_tag_required"
+  | "symptom_tags_disabled";
 
 const SUBMIT_ERROR_CODES: ReadonlySet<string> = new Set([
   "invalid_grade",
   "reason_required",
   "not_arbitration",
   "forbidden",
+  "invalid_symptom_tag",
+  "symptom_tag_required",
+  "symptom_tags_disabled",
 ]);
 
 function post(path: string, body: unknown): Promise<unknown> {
@@ -92,8 +100,9 @@ export const useArbitrationStore = defineStore("arbitration", {
     /** Submits the verdict for the current case, then automatically claims
      * the next one. Unlike rating, the reason is ALWAYS required — an
      * override must be auditable — so an empty reason is rejected locally
-     * before any request is sent. */
-    async submit(grade: number, reason: string): Promise<void> {
+     * before any request is sent. Symptom tags are included only when the
+     * console selected visible keys. */
+    async submit(grade: number, reason: string, symptomTags: string[] = []): Promise<void> {
       if (this.submitting) return;
       if (reason.trim() === "") {
         this.error = "reason_required";
@@ -107,6 +116,7 @@ export const useArbitrationStore = defineStore("arbitration", {
         await post(`/api/arbitration/${this.case.pair_id}/submit`, {
           grade,
           reason: reason.trim(),
+          ...(symptomTags.length > 0 ? { symptom_tags: symptomTags } : {}),
         });
         await this.loadNext();
       } catch (err) {

@@ -96,7 +96,7 @@ describe("GradingPanel", () => {
     await nextTick();
 
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(onSubmit).toHaveBeenCalledWith(0, "理由");
+    expect(onSubmit).toHaveBeenCalledWith(0, "理由", []);
   });
 
   it("selects a grade with the number keys", async () => {

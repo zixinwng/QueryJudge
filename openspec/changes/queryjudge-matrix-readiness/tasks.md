@@ -42,27 +42,27 @@
 
 ## 3. Batch 3 — Web Console
 
-- [ ] 3.1 Add failing router/page tests in `packages/web/src/router.test.ts` and new page tests: `/settings/projects/:id`, `/projects/:id/webhooks`, `/projects/:id/gates`, `/projects/:id/gates/:gateId`, role metadata, and i18n keys exist. — verify: the new tests fail.
-- [ ] 3.2 Add the routes, lazy/static imports, and `packages/web/src/locales/zh-CN.ts` copy; implement `ProjectSettingsPage.vue` at `/settings/projects/:id` covering grading levels, fingerprint fields, QC kappa/golden/resample, dispatch JSON, and symptom-tag presets/custom rows with server-error preservation. — verify: 3.1 route/page tests pass and `pnpm --filter web test` stays green.
-- [ ] 3.3 Add failing tests for tag chips on `packages/web/src/pages/RatingPage.vue` and `ArbitrationPage.vue`: chips appear only below the configured threshold, multi-select payloads include `symptom_tags`, high grades omit tags, and free-text reason remains. — verify: the new tests fail.
-- [ ] 3.4 Implement the shared tag-chip selector and wire both pages to project `symptomTagsConfig` and submission payloads. — verify: 3.3 tests pass.
-- [ ] 3.5 Add failing tests for `packages/web/src/components/RoundReport.vue` and `RoundCompare.vue`: symptom distribution counts/shares, tag filter, JSON/CSV low-score download content, and round-diff JSON download. — verify: the new tests fail.
-- [ ] 3.6 Implement the distribution card, filter, and download actions using the extended API payloads. — verify: 3.5 tests pass.
-- [ ] 3.7 Add failing tests for `WebhooksPage.vue`: CRUD, event checkboxes, test button, `has_secret` masking, and one-time secret display. — verify: the new tests fail.
-- [ ] 3.8 Implement `WebhooksPage.vue` and its API wiring. — verify: 3.7 tests pass.
-- [ ] 3.9 Add failing tests for `GatesPage.vue` / `GateDetailPage.vue`: verdict badges, ruleset version, threshold table, regressed query list, empty/error states, and approval note separated from `verdict`. — verify: the new tests fail.
-- [ ] 3.10 Implement the gate list/detail pages and API wiring. — verify: 3.9 tests pass.
-- [ ] 3.11 Add responsive/accessibility coverage for the new pages following `adminPagesResponsive.test.ts` conventions. — verify: the new responsive tests pass with the existing viewport matrix.
+- [x] 3.1 Add failing router/page tests in `packages/web/src/router.test.ts` and new page tests: `/settings/projects/:id`, `/projects/:id/webhooks`, `/projects/:id/gates`, `/projects/:id/gates/:gateId`, role metadata, and i18n keys exist. — verify: the new tests fail.
+- [x] 3.2 Add the routes, lazy/static imports, and `packages/web/src/locales/zh-CN.ts` copy; implement `ProjectSettingsPage.vue` at `/settings/projects/:id` covering grading levels, fingerprint fields, QC kappa/golden/resample, dispatch JSON, and symptom-tag presets/custom rows with server-error preservation. — verify: 3.1 route/page tests pass and `pnpm --filter web test` stays green.
+- [x] 3.3 Add failing tests for tag chips on `packages/web/src/pages/RatingPage.vue` and `ArbitrationPage.vue`: chips appear only below the configured threshold, multi-select payloads include `symptom_tags`, high grades omit tags, and free-text reason remains. — verify: the new tests fail.
+- [x] 3.4 Implement the shared tag-chip selector and wire both pages to project `symptomTagsConfig` and submission payloads. — verify: 3.3 tests pass.
+- [x] 3.5 Add failing tests for `packages/web/src/components/RoundReport.vue` and `RoundCompare.vue`: symptom distribution counts/shares, tag filter, JSON/CSV low-score download content, and round-diff JSON download. — verify: the new tests fail.
+- [x] 3.6 Implement the distribution card, filter, and download actions using the extended API payloads. — verify: 3.5 tests pass.
+- [x] 3.7 Add failing tests for `WebhooksPage.vue`: CRUD, event checkboxes, test button, `has_secret` masking, and one-time secret display. — verify: the new tests fail.
+- [x] 3.8 Implement `WebhooksPage.vue` and its API wiring. — verify: 3.7 tests pass.
+- [x] 3.9 Add failing tests for `GatesPage.vue` / `GateDetailPage.vue`: verdict badges, ruleset version, threshold table, regressed query list, empty/error states, and approval note separated from `verdict`. — verify: the new tests fail.
+- [x] 3.10 Implement the gate list/detail pages and API wiring. — verify: 3.9 tests pass.
+- [x] 3.11 Add responsive/accessibility coverage for the new pages following `adminPagesResponsive.test.ts` conventions. — verify: the new responsive tests pass with the existing viewport matrix.
 
 ## 4. Final Verification (Integration)
 
-- [ ] 4.1 Run `pnpm -r test` and confirm every package passes, including the new core/API/CLI/MCP/web suites. — verify: command exits 0 with no failing tests.
-- [ ] 4.2 Run `pnpm --filter @queryjudge/core typecheck`, `pnpm --filter @queryjudge/server typecheck`, and `pnpm --filter worker typecheck`. — verify: all exit 0; the web package has no typecheck script, so it is covered by the `vite build` in 4.3.
-- [ ] 4.3 Run `pnpm --filter web build` and `pnpm build:pg`. — verify: both builds succeed and the PG bundle/migrations include `gate_runs` and the new columns.
-- [ ] 4.4 Run `pnpm check:client-boundary` and `pnpm e2e:mcp`. — verify: boundary check and MCP end-to-end pass, including the two gate tools.
-- [ ] 4.5 Run `openspec validate queryjudge-matrix-readiness --strict`. — verify: change is valid with no strict warnings.
-- [ ] 4.6 Manually smoke the standalone path: project with no LLM/webhook creates a `hybrid_async` gate and sees it in the UI; same project gets `422 llm_calibration_required` for `fast_llm`; a configured project completes a cached `fast_llm` gate and receives a verifiable `gate.completed` signature. — verify: observable behavior matches the specs and callback HMAC verifies.
-- [ ] 4.7 Produce the final receipt declaring `契约一致性：已对齐 CONTRACTS.md v2.0 第 1、2、3.1、3.4 节` with real command output attached. — verify: receipt lists each command and result.
+- [x] 4.1 Run `pnpm -r test` and confirm every package passes, including the new core/API/CLI/MCP/web suites. — verify: command exits 0 with no failing tests.
+- [x] 4.2 Run `pnpm --filter @queryjudge/core typecheck`, `pnpm --filter @queryjudge/server typecheck`, and `pnpm --filter worker typecheck`. — verify: all exit 0; the web package has no typecheck script, so it is covered by the `vite build` in 4.3.
+- [x] 4.3 Run `pnpm --filter web build` and `pnpm build:pg`. — verify: both builds succeed and the PG bundle/migrations include `gate_runs` and the new columns.
+- [x] 4.4 Run `pnpm check:client-boundary` and `pnpm e2e:mcp`. — verify: boundary check and MCP end-to-end pass, including the two gate tools.
+- [x] 4.5 Run `openspec validate queryjudge-matrix-readiness --strict`. — verify: change is valid with no strict warnings.
+- [x] 4.6 Manually smoke the standalone path: project with no LLM/webhook creates a `hybrid_async` gate and sees it in the UI; same project gets `422 llm_calibration_required` for `fast_llm`; a configured project completes a cached `fast_llm` gate and receives a verifiable `gate.completed` signature. — verify: observable behavior matches the specs and callback HMAC verifies.
+- [x] 4.7 Produce the final receipt declaring `契约一致性：已对齐 CONTRACTS.md v2.0 第 1、2、3.1、3.4 节` with real command output attached. — verify: receipt lists each command and result.
 
 ## Workflow follow-up
 

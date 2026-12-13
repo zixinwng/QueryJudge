@@ -3,9 +3,15 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
+import { api } from "../api/client";
 import GradingPanel from "../components/GradingPanel.vue";
 import { useRatingStore } from "../stores/rating";
 import { AppButton, AppSkeleton, EmptyState, ErrorState, TaskShell } from "../ui";
+import {
+  DEFAULT_SYMPTOM_TAGS_CONFIG,
+  normalizeSymptomTagsConfig,
+  type SymptomTagsConfig,
+} from "../utils/symptomTags";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -20,11 +26,31 @@ const sessionCount = ref(0);
 const justSubmitted = ref(false);
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
+/** Project tag vocabulary; a failed read degrades to "tags disabled" so
+ *  rating never blocks on console configuration. */
+const symptomConfig = ref<SymptomTagsConfig>({
+  ...DEFAULT_SYMPTOM_TAGS_CONFIG,
+  tags: [],
+});
+
+async function loadSymptomConfig(id: string): Promise<void> {
+  try {
+    const project = await api<{ symptomTagsConfig?: unknown }>(`/api/projects/${id}`);
+    symptomConfig.value = normalizeSymptomTagsConfig(project.symptomTagsConfig);
+  } catch {
+    symptomConfig.value = { ...DEFAULT_SYMPTOM_TAGS_CONFIG, tags: [] };
+  }
+}
+
 onMounted(() => {
   void store.start(projectId.value);
+  void loadSymptomConfig(projectId.value);
 });
 watch(projectId, (id) => {
-  if (id) void store.start(id);
+  if (id) {
+    void store.start(id);
+    void loadSymptomConfig(id);
+  }
 });
 onBeforeUnmount(() => {
   if (toastTimer) clearTimeout(toastTimer);
@@ -39,8 +65,8 @@ function showSubmitted(): void {
   }, 2400);
 }
 
-async function onSubmit(grade: number, reason: string): Promise<void> {
-  await store.submit(grade, reason);
+async function onSubmit(grade: number, reason: string, symptomTags: string[]): Promise<void> {
+  await store.submit(grade, reason, symptomTags);
   if (store.error === null) {
     sessionCount.value += 1;
     showSubmitted();
@@ -62,6 +88,12 @@ const errorText = computed(() => {
       return t("page.rating.error.reasonRequired");
     case "already_submitted":
       return t("page.rating.error.alreadySubmitted");
+    case "invalid_symptom_tag":
+      return t("page.symptomTags.error.invalid");
+    case "symptom_tag_required":
+      return t("page.symptomTags.error.required");
+    case "symptom_tags_disabled":
+      return t("page.symptomTags.error.disabled");
     case "submit_error":
       return t("page.rating.error.submit");
     default:
@@ -124,6 +156,7 @@ function goExam(): void {
         :query-text="task.query.text"
         :product="task.product"
         :levels="task.grading.levels"
+        :symptom-config="symptomConfig"
         :submitting="store.submitting"
         require-reason
         :error-text="errorText"

@@ -11,7 +11,8 @@
   - `packages/core/src/judging/`：评分、指纹（`queryHash` NFKC）、症状标签、复用/终局、低分查询（含游标分页）与轮次状态
   - `packages/worker`：Cloudflare Workers + D1 + Queue 宿主
   - `packages/server`：Node.js + SQLite / PostgreSQL 宿主
-  - `packages/web`：Vue 3 评估工作台
+  - `packages/web`：Vue 3 评估工作台；标注/仲裁台支持低于阈值的业务现象标签胶囊，轮次报表含低分现象分布与 JSON/CSV 导出、版本对比含 Diff 导出
+  - `packages/web/src/pages/ProjectSettingsPage.vue`（`/settings/projects/:id`）：项目评分等级、指纹、质检比例、派发 JSON 与现象标签模板配置；`WebhooksPage.vue`（`/projects/:id/webhooks`）与 `GatesPage.vue` / `GateDetailPage.vue`（`/projects/:id/gates[/:gateId]`）分别承接 Webhook 运维与门禁审阅（审批备注独立于算法 verdict）
   - `packages/api-client` / `packages/cli` / `packages/mcp` / `packages/e2e-mcp`：客户端、CLI（`qj gate run|status`、退出码 0/1/2）、MCP 服务（`create_regression_gate` / `get_regression_gate`）与端到端测试
   - `scripts/e2e-mcp.mjs`：真实 wrangler + stdio MCP + CLI 的端到端冒烟脚本
   - `openspec/specs/`：基线规格文档（Living Specs）
