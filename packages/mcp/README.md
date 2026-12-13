@@ -2,7 +2,7 @@
 
 A [Model Context Protocol](https://modelcontextprotocol.io) stdio server for [QueryJudge](https://github.com/zecynx/queryjudge), the open-source search-relevance evaluation platform.
 
-It exposes the QueryJudge REST API as **51 tools in three groups**, so an agent can operate evaluations (projects, query sets, rounds, search sources, LLM judges), take part in evaluation work (rater exams, tasks, blind arbitration), and analyze results (metrics, comparisons, QC, performance, audit logs).
+It exposes the QueryJudge REST API as **53 tools in three groups**, so an agent can operate evaluations (projects, query sets, rounds, search sources, LLM judges), take part in evaluation work (rater exams, tasks, blind arbitration), and analyze results (metrics, comparisons, QC, performance, audit logs).
 
 - Node.js **>= 20**. MIT licensed.
 - Pure HTTP client built on `@queryjudge/api-client`: no database access, no business logic re-implemented, no data persisted. The token is read from the environment at startup.
@@ -95,9 +95,9 @@ env = { QUERYJUDGE_BASE_URL = "https://queryjudge.example.com", QUERYJUDGE_API_T
 
 ## Tools
 
-A token inherits its owner's roles and tenant scope exactly. Write operations generally require `tenant_admin` or `project_manager`; most reads are available to any authenticated user. Most reporting endpoints (`get_round_metrics`, `compare_rounds`, `get_query_judgments`, `get_round_qc`, `get_performance`, `get_performance_csv`, `search_judgments`, `list_audit_logs`) require `tenant_admin` or `project_manager`; `export_labels_csv` is the exception and is available to any authenticated user. A missing role comes back as the Worker's `403` unchanged.
+A token inherits its owner's roles and tenant scope exactly. Write operations generally require `tenant_admin` or `project_manager`; most reads are available to any authenticated user. Most reporting endpoints (`get_round_metrics`, `compare_rounds`, `get_low_score_queries`, `diff_round_reports`, `get_query_judgments`, `get_round_qc`, `get_performance`, `get_performance_csv`, `search_judgments`, `list_audit_logs`) require `tenant_admin` or `project_manager`; `export_labels_csv` is the exception and is available to any authenticated user. A missing role comes back as the Worker's `403` unchanged.
 
-The 34 operations tools are split into two tables below for readability — data/configuration and rounds/judging. Together with participation (8) and analysis (9) that is the three-group, 51-tool catalog.
+The 34 operations tools are split into two tables below for readability — data/configuration and rounds/judging. Together with participation (8) and analysis (11) that is the three-group, 53-tool catalog.
 
 ### Participation (8 tools)
 
@@ -158,12 +158,14 @@ Taking the admission exam (`start_exam`, `next_exam_question`, `submit_exam_answ
 | `get_llm_calibration` | Fetch one calibration run plus per-item detail. |
 | `retry_llm_calibration` | Retry failed or stranded calibration items. |
 
-### Analysis (9 tools)
+### Analysis (11 tools)
 
 | Tool | Description |
 | --- | --- |
 | `get_round_metrics` | NDCG/Precision/MRR overall and by category/query type, with coverage. |
 | `compare_rounds` | Per-query and overall NDCG comparison of two rounds at one cut-off. |
+| `get_low_score_queries` | Low-score Bad Queries for CaseLoop ingestion, with top items and error tags. |
+| `diff_round_reports` | NDCG and zero-result-rate deltas plus improved/regressed shared queries. |
 | `get_query_judgments` | Drill a round metric down to one query's ranked pairs and judgments. |
 | `get_round_qc` | Agreement rate, Cohen's kappa, golden accuracy, suspensions, and alerts. |
 | `get_performance` | Rater, arbitrator, and LLM-judge performance report. |

@@ -20,7 +20,7 @@ function findTool(name: string): ToolDef {
 }
 
 const shape = {
-  rounds: ["metrics", "compare"],
+  rounds: ["metrics", "compare", "lowScoreQueries", "diff"],
   judgments: ["byRoundQuery", "list"],
   qc: ["get"],
   performance: ["get"],
@@ -82,6 +82,31 @@ const requestCases: ResourceCase[] = [
     resource: "rounds",
     method: "compare",
     params: ["r1", "r2", { k: 20 }],
+  },
+  {
+    name: "get_low_score_queries",
+    args: { round_id: "r1" },
+    resource: "rounds",
+    method: "lowScoreQueries",
+    params: ["r1", undefined],
+  },
+  {
+    name: "get_low_score_queries",
+    args: { round_id: "r1", max_score: 1.5, limit: 50 },
+    resource: "rounds",
+    method: "lowScoreQueries",
+    params: ["r1", { maxScore: 1.5, limit: 50 }],
+  },
+  {
+    name: "diff_round_reports",
+    args: {
+      project_id: "p1",
+      base_round_id: "r1",
+      target_round_id: "r2",
+    },
+    resource: "rounds",
+    method: "diff",
+    params: ["p1", "r1", "r2"],
   },
   {
     name: "get_query_judgments",
@@ -260,10 +285,45 @@ describe("analysisTools resource calls", () => {
     expect(totalCalls(mocks)).toBe(1);
   });
 
-  it("exports exactly the nine analysis tools in table order", () => {
+  it("get_low_score_queries forwards reasons and zero_result unchanged", async () => {
+    const { client, mocks } = fakeClient(shape);
+    const report = {
+      round_id: "r1",
+      max_score: 1.5,
+      limit: 20,
+      total: 1,
+      queries: [
+        {
+          query_id: "q1",
+          query: "apple",
+          avg_score: 0.5,
+          top_k_items: [],
+          reasons: ["标题不相关", "类目错误"],
+          zero_result: false,
+          error_tags: ["low_relevance"],
+          daily_pv: 10,
+        },
+      ],
+    };
+    mocks.rounds!.lowScoreQueries!.mockResolvedValue(report);
+
+    const result = await findTool("get_low_score_queries").handler(client, {
+      round_id: "r1",
+    });
+
+    expect(result).toEqual(report);
+    expect(mocks.rounds!.lowScoreQueries).toHaveBeenCalledWith(
+      "r1",
+      undefined,
+    );
+  });
+
+  it("exports exactly the eleven analysis tools in table order", () => {
     expect(analysisTools.map((tool) => tool.name)).toEqual([
       "get_round_metrics",
       "compare_rounds",
+      "get_low_score_queries",
+      "diff_round_reports",
       "get_query_judgments",
       "get_round_qc",
       "get_performance",
@@ -329,6 +389,31 @@ describe("analysisTools schemas", () => {
       key: "k",
     },
     {
+      name: "get_low_score_queries",
+      args: {},
+      key: "round_id",
+    },
+    {
+      name: "get_low_score_queries",
+      args: { round_id: "r1", max_score: -1 },
+      key: "max_score",
+    },
+    {
+      name: "get_low_score_queries",
+      args: { round_id: "r1", limit: 0 },
+      key: "limit",
+    },
+    {
+      name: "get_low_score_queries",
+      args: { round_id: "r1", limit: 201 },
+      key: "limit",
+    },
+    {
+      name: "diff_round_reports",
+      args: { project_id: "p1", base_round_id: "r1" },
+      key: "target_round_id",
+    },
+    {
       name: "compare_rounds",
       args: { round_a: "r1", round_b: "r2", k: "" },
       key: "k",
@@ -391,6 +476,20 @@ describe("analysisTools schemas", () => {
       z
         .object(findTool("compare_rounds").schema)
         .safeParse({ round_a: "r1", round_b: "r2", k: 10 }).success,
+    ).toBe(true);
+    expect(
+      z
+        .object(findTool("get_low_score_queries").schema)
+        .safeParse({ round_id: "r1", max_score: 1.5, limit: 20 }).success,
+    ).toBe(true);
+    expect(
+      z
+        .object(findTool("diff_round_reports").schema)
+        .safeParse({
+          project_id: "p1",
+          base_round_id: "r1",
+          target_round_id: "r2",
+        }).success,
     ).toBe(true);
     expect(
       z
@@ -605,6 +704,8 @@ describe("analysisTools descriptions", () => {
     for (const name of [
       "get_round_metrics",
       "compare_rounds",
+      "get_low_score_queries",
+      "diff_round_reports",
       "get_query_judgments",
       "get_round_qc",
       "get_performance",

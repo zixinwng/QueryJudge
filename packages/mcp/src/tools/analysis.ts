@@ -222,6 +222,51 @@ export const analysisTools: ToolDef[] = [
     },
   },
   {
+    name: "get_low_score_queries",
+    description:
+      "Fetch a round's low-score Bad Queries for downstream ingestion (avg final relevance score at or below max_score). Requires tenant_admin or project_manager; a caller without either role receives the worker's 403 unchanged. max_score defaults to 1.5 and limit defaults to 20 (1-200). Each query carries reasons (deduplicated non-empty judgment reasons from finalized Top-K pairs, max 5), zero_result (true when the round has no pairs for the query), avg_score, top_k_items (rank/product_id/title/grade), error_tags, and daily_pv. Returns { round_id, max_score, limit, total, queries } ordered lowest score first.",
+    schema: {
+      round_id: roundId,
+      max_score: z
+        .number()
+        .min(0)
+        .optional()
+        .describe("Inclusive round-average score ceiling; default 1.5."),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(200)
+        .optional()
+        .describe("Maximum returned queries (1-200); default 20."),
+    },
+    handler: (client: ApiClient, args) => {
+      const opts: { maxScore?: number; limit?: number } = {};
+      if (typeof args.max_score === "number") opts.maxScore = args.max_score;
+      if (typeof args.limit === "number") opts.limit = args.limit;
+      return client.rounds.lowScoreQueries(
+        argId(args, "round_id"),
+        Object.keys(opts).length === 0 ? undefined : opts,
+      );
+    },
+  },
+  {
+    name: "diff_round_reports",
+    description:
+      "Compare two rounds of one project: overall NDCG delta, zero-result-rate delta, and the shared queries that improved or regressed. Requires tenant_admin or project_manager; a caller without either role receives the worker's 403 unchanged. Both rounds must belong to project_id; cross-project and unknown ids are 404, and missing/identical ids are 400 invalid_params. The basis is fixed (NDCG@10, gain=exp, weight=frequency, default relevance threshold). Returns { project_id, k, base, target, ndcg_delta, zero_result_rate_delta, improved_queries, regressed_queries } where each query row carries base_score, target_score, and delta.",
+    schema: {
+      project_id: projectId,
+      base_round_id: roundId.describe("Baseline round id."),
+      target_round_id: roundId.describe("Round compared against the baseline."),
+    },
+    handler: (client: ApiClient, args) =>
+      client.rounds.diff(
+        argId(args, "project_id"),
+        argId(args, "base_round_id"),
+        argId(args, "target_round_id"),
+      ),
+  },
+  {
     name: "get_query_judgments",
     description:
       "Drill a round metric down to one query's full ranked pair list and every judgment behind it. Requires tenant_admin or project_manager; a caller without either role receives the worker's 403 unchanged. The query must belong to the round's project (cross-tenant and unknown ids are 404). Returns { query, pairs }; each pair carries the product snapshot, rank, final_grade/final_source (null when unfinalized), its judgments (including resample audit rows) and the latest resample record or null.",

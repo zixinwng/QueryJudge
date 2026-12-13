@@ -53,7 +53,7 @@ function firstText(result: Awaited<ReturnType<Client["callTool"]>>): string {
 }
 
 describe("buildServer", () => {
-  it("lists all 51 tools in participate → operateData → operateRounds → analysis order", async () => {
+  it("lists all 53 tools in participate → operateData → operateRounds → analysis order", async () => {
     const { sdk, close } = await connect(createClient(baseConfig));
     try {
       const expectedNames = [
@@ -65,7 +65,7 @@ describe("buildServer", () => {
 
       const { tools } = await sdk.listTools();
 
-      expect(tools).toHaveLength(51);
+      expect(tools).toHaveLength(53);
       expect(ALL_TOOLS.map((tool) => tool.name)).toEqual(expectedNames);
       expect(tools.map((tool) => tool.name)).toEqual(expectedNames);
       for (const tool of tools) {
@@ -113,7 +113,7 @@ describe("buildServer", () => {
       expect(firstText(result)).toContain("forbidden");
 
       const { tools } = await sdk.listTools();
-      expect(tools).toHaveLength(51);
+      expect(tools).toHaveLength(53);
     } finally {
       await close();
     }
