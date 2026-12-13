@@ -42,7 +42,27 @@ export function withServices(
   ) => Services | Promise<Services>,
 ) {
   return createMiddleware<AppEnv>(async (c, next) => {
-    c.set("services", await buildServices(c.env));
+    const built = await buildServices(c.env);
+    if (built.background) {
+      c.set("services", built);
+    } else {
+      // Cloudflare exposes ExecutionContext.waitUntil; Node (and Hono's
+      // app.request tests) do not. Fall back to a detached promise there.
+      c.set("services", {
+        ...built,
+        background: {
+          waitUntil(promise: Promise<unknown>) {
+            try {
+              c.executionCtx.waitUntil(promise);
+            } catch {
+              void promise.catch((error) => {
+                console.error("background task failed:", error);
+              });
+            }
+          },
+        },
+      });
+    }
     await next();
   });
 }

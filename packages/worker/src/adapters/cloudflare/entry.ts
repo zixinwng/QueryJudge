@@ -25,17 +25,26 @@ const HOURLY_RECOVERY_CRON = "7 * * * *";
 export async function handleQueue(
   batch: MessageBatch<FetchMessageBody> | MessageBatch<LlmMessageBody>,
   env: Env,
+  ctx?: ExecutionContext,
 ): Promise<void> {
+  // One service instance per delivery so both queue branches share the
+  // isolated bindings, and round-completion webhook work stays alive through
+  // the batch's execution context.
+  const services = buildServices(env);
+  if (ctx) {
+    services.background = { waitUntil: (promise) => ctx.waitUntil(promise) };
+  }
+
   if (batch.queue === "search-fetch") {
     await handleFetchBatch(
-      buildServices(env),
+      services,
       batch as MessageBatch<FetchMessageBody>,
     );
     return;
   }
   if (batch.queue === "llm-annotate") {
     await handleLlmBatch(
-      buildServices(env),
+      services,
       batch as MessageBatch<LlmMessageBody>,
     );
     return;

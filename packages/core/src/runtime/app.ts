@@ -28,6 +28,7 @@ import searchSourcesRoutes, {
 } from "../routes/search-sources";
 import tasksRoutes from "../routes/tasks";
 import tokensRoutes from "../routes/tokens";
+import webhooksRoutes from "../routes/webhooks";
 import { dbFor, withServices, type AppEnv } from "./context";
 import type { Services } from "./services";
 
@@ -91,6 +92,7 @@ function createApiApp(): Hono<AppEnv> {
   api.route("/projects/:id/search-sources", searchSourcesRoutes);
   api.route("/projects/:id/llm-configs", llmConfigsRoutes);
   api.route("/projects/:id/llm-calibrations", llmCalibrationsRoutes);
+  api.route("/projects/:id/webhooks", webhooksRoutes);
   api.route("/", roundsRoutes);
   api.route("/", dashboardRoutes);
   api.route("/", qcRoutes);

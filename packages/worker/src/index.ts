@@ -14,7 +14,7 @@ const app = createApp((bindings) => buildServices(bindings as unknown as Env));
 export { app };
 export default {
   fetch: app.fetch,
-  queue: (batch, env) =>
-    handleQueue(batch as MessageBatch<FetchMessageBody>, env),
+  queue: (batch, env, ctx) =>
+    handleQueue(batch as MessageBatch<FetchMessageBody>, env, ctx),
   scheduled: (event, env, ctx) => handleScheduled(event, env, ctx),
 } satisfies ExportedHandler<Env>;

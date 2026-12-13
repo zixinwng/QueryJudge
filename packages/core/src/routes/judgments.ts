@@ -23,7 +23,7 @@ import { syncRoundStatus } from "../judging/round-status";
 import { resolvePairVotes } from "../judging/votes";
 import { requireAuth } from "../middleware/auth";
 import { tenantScope, type TenantAppEnv } from "../middleware/tenant";
-import { dbFor } from "../runtime/context";
+import { dbFor, services } from "../runtime/context";
 
 type Db = Database;
 
@@ -509,7 +509,7 @@ app.post("/tasks/:assignmentId/submit", async (c) => {
 
   // Late submissions can repeat a terminal resolution. syncRoundStatus is
   // an idempotent derivation with conditional writes, so repeating it is safe.
-  await syncRoundStatus(db, ctx.roundId);
+  await syncRoundStatus(db, ctx.roundId, services(c));
   await auditLog(db, auditEntry);
   return c.json({ result: resolution });
 });

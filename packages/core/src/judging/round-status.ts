@@ -2,6 +2,8 @@ import { and, count, eq, inArray } from "drizzle-orm";
 import type { QueryDb } from "../db/database";
 import { assignments, evalRounds, pairs, projects } from "../db/schema";
 import { parseRoundJudging } from "../llm/enqueue";
+import type { Services } from "../runtime/services";
+import { dispatchRoundCompletedWebhooks } from "../webhooks/dispatch";
 import { runResample } from "./resample-core";
 
 /** Automatic QC is best-effort: it runs only after this call's done UPDATE
@@ -42,6 +44,9 @@ async function autoResampleCascade(db: QueryDb, roundId: string): Promise<void> 
   }
 }
 
+/** Host services needed to schedule the round.completed webhook. */
+export type RoundCompletionDispatcher = Pick<Services, "config" | "background">;
+
 /**
  * Advances a round's lifecycle status to match its pairs. Shared by the
  * submission flow (M2), the arbitration flow (Task 7), and the resample
@@ -56,7 +61,11 @@ async function autoResampleCascade(db: QueryDb, roundId: string): Promise<void> 
  *   pair back to `arbitration`, reopening the completed round; the final
  *   arbitration verdict completes it again via the first transition.
  */
-export async function syncRoundStatus(db: QueryDb, roundId: string): Promise<void> {
+export async function syncRoundStatus(
+  db: QueryDb,
+  roundId: string,
+  dispatcher?: RoundCompletionDispatcher,
+): Promise<void> {
   const rows = await db
     .select({ status: pairs.status })
     .from(pairs)
@@ -73,6 +82,24 @@ export async function syncRoundStatus(db: QueryDb, roundId: string): Promise<voi
       .returning({ id: evalRounds.id });
     if (updated.length > 0) {
       await autoResampleCascade(db, roundId);
+      if (dispatcher) {
+        // Best-effort: the round is already persisted as done, and a delivery
+        // failure must never turn the transition (or its request) into an
+        // error. waitUntil keeps the task alive on Cloudflare; without an
+        // execution context (tests) the promise runs detached.
+        const task = dispatchRoundCompletedWebhooks(
+          db,
+          dispatcher.config,
+          roundId,
+        ).catch((error) => {
+          console.error(`round.completed dispatch failed (round=${roundId}):`, error);
+        });
+        if (dispatcher.background) {
+          dispatcher.background.waitUntil(task);
+        } else {
+          void task;
+        }
+      }
     }
     return;
   }

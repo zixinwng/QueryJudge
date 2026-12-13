@@ -36,6 +36,14 @@ export interface WorkersAiRunner {
   }): Promise<unknown>;
 }
 
+/** Schedules best-effort work that must be allowed to finish after the
+ *  request/queue handler returns (Cloudflare ExecutionContext.waitUntil). The
+ *  Node host settles the promise in-process; core's request middleware falls
+ *  back to a detached promise when no execution context exists (tests). */
+export interface BackgroundTasks {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
 export interface Services {
   db: Database; // dialect-neutral database port (unitOfWork/runSql/allSql)
   sessions: SessionStore;
@@ -46,4 +54,5 @@ export interface Services {
     llmAnnotate?: JobQueue<LlmMessageBody>;
   };
   workersAi?: WorkersAiRunner;
+  background?: BackgroundTasks;
 }

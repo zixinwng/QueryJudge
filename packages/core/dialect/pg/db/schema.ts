@@ -267,6 +267,27 @@ export const llmCalibrationItems = pgTable(
   ],
 );
 
+// M10: optional signed webhook for downstream eval-completion notifications
+// (CaseLoop). The signing secret is stored encrypted at rest ("enc:v1:…",
+// same scheme as search_sources.auth_config — see src/crypto/credentials.ts)
+// and is never returned by read endpoints. enabled=0 disables delivery
+// without deleting the endpoint.
+export const projectWebhooks = pgTable(
+  "project_webhooks",
+  {
+    id: cText("id").primaryKey(),
+    projectId: cText("project_id")
+      .notNull()
+      .references(() => projects.id),
+    url: cText("url").notNull(),
+    secret: cText("secret").notNull(),
+    enabled: integer("enabled").notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("project_webhooks_project_id_idx").on(t.projectId)],
+);
+
 // M8: append-only audit trail (§11). One row per auditable action; detail is
 // a JSON blob of non-sensitive metadata (never credentials or passwords).
 // Deliberately NO foreign keys: audit rows must survive the deletion of the

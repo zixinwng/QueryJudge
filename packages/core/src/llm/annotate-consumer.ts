@@ -365,7 +365,7 @@ async function processPairMessage(
     if (job.status === "success") {
       const resolution = await resolvePairVotes(db, job.pairId);
       if (resolution !== "waiting") {
-        await syncRoundStatus(db, job.roundId);
+        await syncRoundStatus(db, job.roundId, services);
       }
     }
     return;
@@ -429,7 +429,7 @@ async function processPairMessage(
   if (vote === null) return; // pair already resolved — nothing to converge
   const resolution = await resolvePairVotes(db, job.pairId);
   if (resolution !== "waiting") {
-    await syncRoundStatus(db, job.roundId);
+    await syncRoundStatus(db, job.roundId, services);
   }
 }
 

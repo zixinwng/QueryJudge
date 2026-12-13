@@ -74,6 +74,15 @@ export function buildRuntime(
     },
     queues,
     workersAi: undefined,
+    // Node has no ExecutionContext: keep best-effort work (round.completed
+    // webhooks) running in-process and never fail the caller.
+    background: {
+      waitUntil(promise) {
+        void promise.catch((error) => {
+          console.error("background task failed:", error);
+        });
+      },
+    },
   };
 
   return {

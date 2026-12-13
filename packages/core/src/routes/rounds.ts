@@ -1175,7 +1175,7 @@ app.post(
     // A draft can already be fully finalized by automatic reuse or reuse
     // exemptions. Synchronize immediately so the zero-new-judging case does
     // not remain rating at 100% forever, and return the persisted state.
-    await syncRoundStatus(db, roundId);
+    await syncRoundStatus(db, roundId, services(c));
     await auditLog(db, {
       tenantId,
       projectId: found.round.projectId,

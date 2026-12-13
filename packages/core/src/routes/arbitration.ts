@@ -20,7 +20,7 @@ import { jsonColumn } from "../judging/json";
 import { syncRoundStatus } from "../judging/round-status";
 import { requireAuth, requireRole } from "../middleware/auth";
 import { tenantScope, type TenantAppEnv } from "../middleware/tenant";
-import { dbFor } from "../runtime/context";
+import { dbFor, services } from "../runtime/context";
 
 type Db = Database;
 
@@ -301,7 +301,7 @@ app.post(
       // winner's decision becomes the gold label.
       return c.json({ error: "not_arbitration" }, 409);
     }
-    await syncRoundStatus(db, ctx.roundId);
+    await syncRoundStatus(db, ctx.roundId, services(c));
     await auditLog(db, {
       tenantId,
       projectId: ctx.projectId,

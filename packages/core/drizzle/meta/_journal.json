@@ -120,6 +120,13 @@
       "when": 1796364123299,
       "tag": "0016_friendly_aqueduct",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797088133555,
+      "tag": "0017_tricky_red_ghost",
+      "breakpoints": true
     }
   ]
 }
