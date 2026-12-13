@@ -21,9 +21,16 @@ export interface ExportCommandOptions {
 const DEFAULT_K = 10;
 const DEFAULT_LABELS_FILENAME = "labels.csv";
 const DEFAULT_ARCHIVE_FILENAME = "export.tar.gz";
-const EXPORT_ACTIONS = new Set(["metrics", "labels", "performance", "project"]);
+const EXPORT_ACTIONS = new Set([
+  "metrics",
+  "labels",
+  "performance",
+  "project",
+  "low-score",
+  "diff",
+]);
 
-/** Runs `qj export <metrics|labels|performance|project>`. */
+/** Runs `qj export <metrics|labels|performance|project|low-score|diff>`. */
 export async function runExport(
   args: string[],
   options: ExportCommandOptions,
@@ -45,6 +52,13 @@ export async function runExport(
         requireSinglePositional(rest, "需要 <project-id>。"),
         options,
       );
+    case "low-score":
+      return exportLowScore(
+        requireSinglePositional(rest, "需要 <round-id>。"),
+        options,
+      );
+    case "diff":
+      return exportDiff(options);
     default:
       // assertExportInvocation already rejects unknown actions.
       throw new UsageError(`未知 export 子命令: ${action}`);
@@ -81,11 +95,22 @@ export function assertExportInvocation(
   const [action, ...rest] = args;
   if (action === undefined) {
     throw new UsageError(
-      "export 需要子命令: metrics, labels, performance, project。",
+      "export 需要子命令: metrics, labels, performance, project, low-score, diff。",
     );
   }
   if (!EXPORT_ACTIONS.has(action)) {
     throw new UsageError(`未知 export 子命令: ${action}`);
+  }
+
+  const lowScoreFlags =
+    flags.maxScore !== undefined ||
+    flags.limit !== undefined ||
+    flags.baseRound !== undefined ||
+    flags.targetRound !== undefined;
+  if (action !== "low-score" && action !== "diff" && lowScoreFlags) {
+    throw new UsageError(
+      "--max-score、--limit、--base-round、--target-round 仅用于 export low-score 和 export diff。",
+    );
   }
 
   switch (action) {
@@ -94,6 +119,29 @@ export function assertExportInvocation(
       break;
     case "project":
       requireSinglePositional(rest, "需要 <project-id>。");
+      break;
+    case "low-score":
+      requireSinglePositional(rest, "需要 <round-id>。");
+      if (flags.baseRound !== undefined || flags.targetRound !== undefined) {
+        throw new UsageError("--base-round 和 --target-round 仅用于 export diff。");
+      }
+      break;
+    case "diff":
+      if (rest.length > 0) {
+        throw new UsageError(`多余的参数: ${rest.join(" ")}`);
+      }
+      requireProject(flags);
+      if (flags.baseRound === undefined || flags.baseRound.trim() === "") {
+        throw new UsageError("export diff 需要 --base-round <id>。");
+      }
+      if (flags.targetRound === undefined || flags.targetRound.trim() === "") {
+        throw new UsageError("export diff 需要 --target-round <id>。");
+      }
+      if (flags.maxScore !== undefined || flags.limit !== undefined) {
+        throw new UsageError(
+          "--max-score 和 --limit 仅用于 export low-score。",
+        );
+      }
       break;
     case "labels":
     case "performance":
@@ -159,6 +207,31 @@ async function exportProject(
 ): Promise<number> {
   const bytes = await options.client.exports.projectArchive(projectId);
   emitBytes(options, bytes, DEFAULT_ARCHIVE_FILENAME);
+  return EXIT_OK;
+}
+
+async function exportLowScore(
+  roundId: string,
+  options: ExportCommandOptions,
+): Promise<number> {
+  const { maxScore, limit } = options.flags;
+  const opts =
+    maxScore === undefined && limit === undefined
+      ? undefined
+      : { maxScore, limit };
+  const report = await options.client.rounds.lowScoreQueries(roundId, opts);
+  emitText(options, formatJson(report));
+  return EXIT_OK;
+}
+
+async function exportDiff(options: ExportCommandOptions): Promise<number> {
+  const project = requireProject(options.flags);
+  const report = await options.client.rounds.diff(
+    project,
+    options.flags.baseRound!.trim(),
+    options.flags.targetRound!.trim(),
+  );
+  emitText(options, formatJson(report));
   return EXIT_OK;
 }
 

@@ -5,6 +5,7 @@ import {
 } from "@queryjudge/api-client";
 import {
   hasCompareOnlyFlags,
+  hasDownstreamFlags,
   hasMetricFlags,
   hasRoundFlags,
   hasRoundOnlyFlags,
@@ -92,6 +93,8 @@ Commands:
   export labels    Export gold labels CSV
   export performance  Export a project performance report (JSON or CSV)
   export project   Export a project archive (tar.gz)
+  export low-score Export a round's low-score Bad Queries as JSON
+  export diff      Diff two rounds of a project as JSON
   baseline save    Save a queryjudge.baseline/v1 snapshot of a done round
   compare          Compare a round with a baseline round or snapshot file
 
@@ -103,6 +106,10 @@ Export options:
   --gain exp|linear      Gain function for metrics
   --weight frequency|none  Weight function for metrics
   --relevance-threshold <n>  Relevance threshold for metrics
+  --max-score <n>        Low-score ceiling for export low-score (default 1.5)
+  --limit <n>            Max low-score queries (1-200, default 20)
+  --base-round <id>      Baseline round for export diff
+  --target-round <id>    Target round for export diff
 
 Compare options:
   --baseline-round <id>  Compare against another done round in the same project
@@ -376,6 +383,11 @@ export async function main(
     if (command !== "compare" && hasCompareOnlyFlags(parsed.compare)) {
       throw new UsageError(
         "--baseline、--overall-only、--max-drop 等选项仅用于 compare 命令。",
+      );
+    }
+    if (command !== "export" && hasDownstreamFlags(parsed.export)) {
+      throw new UsageError(
+        "--max-score、--limit、--base-round、--target-round 仅用于 export 命令。",
       );
     }
     if (command === "config") {

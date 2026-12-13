@@ -45,6 +45,15 @@ function metricsFixture(overrides: Partial<RoundMetrics> = {}): RoundMetrics {
 
 interface FakeClient {
   metrics?: (roundId: string, opts?: MetricsOptions) => Promise<RoundMetrics>;
+  lowScoreQueries?: (
+    roundId: string,
+    opts?: { maxScore?: number; limit?: number },
+  ) => Promise<unknown>;
+  diff?: (
+    projectId: string,
+    baseRoundId: string,
+    targetRoundId: string,
+  ) => Promise<unknown>;
   performanceGet?: (projectId: string) => Promise<unknown>;
   labelsCsv?: (projectId: string) => Promise<Uint8Array>;
   performanceCsv?: (projectId: string) => Promise<Uint8Array>;
@@ -59,6 +68,9 @@ function fakeClient(overrides: FakeClient): QueryJudgeClient {
   return {
     rounds: {
       metrics: overrides.metrics ?? unexpected("rounds.metrics"),
+      lowScoreQueries:
+        overrides.lowScoreQueries ?? unexpected("rounds.lowScoreQueries"),
+      diff: overrides.diff ?? unexpected("rounds.diff"),
     },
     performance: {
       get: overrides.performanceGet ?? unexpected("performance.get"),
@@ -530,5 +542,125 @@ describe("export argument validation", () => {
     const h = harness(fakeClient({}));
     expect(await h.run(["export", "labels", "-o", "-"])).toBe(EXIT_USAGE);
     expect(await h.run(["export", "performance"])).toBe(EXIT_USAGE);
+  });
+
+  it("requires a round for low-score and all ids for diff", async () => {
+    const h = harness(fakeClient({}));
+    expect(await h.run(["export", "low-score"])).toBe(EXIT_USAGE);
+    expect(await h.run(["export", "diff", "--project", "p1"])).toBe(
+      EXIT_USAGE,
+    );
+    expect(
+      await h.run(["export", "diff", "--project", "p1", "--base-round", "a"]),
+    ).toBe(EXIT_USAGE);
+  });
+
+  it("rejects invalid max-score and limit values", async () => {
+    const h = harness(fakeClient({}));
+    expect(await h.run(["export", "low-score", "r1", "--max-score", "-1"])).toBe(
+      EXIT_USAGE,
+    );
+    expect(await h.run(["export", "low-score", "r1", "--limit", "0"])).toBe(
+      EXIT_USAGE,
+    );
+    expect(await h.run(["export", "low-score", "r1", "--limit", "201"])).toBe(
+      EXIT_USAGE,
+    );
+  });
+
+  it("rejects downstream flags outside the export command", async () => {
+    const h = harness(fakeClient({}));
+    expect(await h.run(["round", "create", "--limit", "5"])).toBe(EXIT_USAGE);
+    expect(
+      await h.run(["baseline", "save", "r1", "--base-round", "a"]),
+    ).toBe(EXIT_USAGE);
+  });
+});
+
+describe("export low-score", () => {
+  it("forwards filters and prints the JSON report", async () => {
+    const calls: Array<{
+      roundId: string;
+      opts?: { maxScore?: number; limit?: number };
+    }> = [];
+    const report = {
+      round_id: "r1",
+      max_score: 1.5,
+      limit: 5,
+      total: 1,
+      queries: [],
+    };
+    const client = fakeClient({
+      lowScoreQueries: async (roundId, opts) => {
+        calls.push({ roundId, opts });
+        return report;
+      },
+    });
+    const h = harness(client);
+
+    const code = await h.run([
+      "export",
+      "low-score",
+      "r1",
+      "--max-score",
+      "1.5",
+      "--limit",
+      "5",
+    ]);
+
+    expect(code).toBe(EXIT_OK);
+    expect(calls).toEqual([{ roundId: "r1", opts: { maxScore: 1.5, limit: 5 } }]);
+    expect(JSON.parse(h.out.join(""))).toEqual(report);
+  });
+
+  it("omits filters when the flags are absent", async () => {
+    const calls: Array<{ roundId: string; opts?: unknown }> = [];
+    const client = fakeClient({
+      lowScoreQueries: async (roundId, opts) => {
+        calls.push({ roundId, opts });
+        return { queries: [] };
+      },
+    });
+    const h = harness(client);
+
+    const code = await h.run(["export", "low-score", "r1"]);
+
+    expect(code).toBe(EXIT_OK);
+    expect(calls).toEqual([{ roundId: "r1", opts: undefined }]);
+  });
+});
+
+describe("export diff", () => {
+  it("calls the diff endpoint and prints the JSON report", async () => {
+    const calls: Array<[string, string, string]> = [];
+    const report = {
+      project_id: "p1",
+      k: 10,
+      ndcg_delta: -0.1,
+      improved_queries: [],
+      regressed_queries: [],
+    };
+    const client = fakeClient({
+      diff: async (project, base, target) => {
+        calls.push([project, base, target]);
+        return report;
+      },
+    });
+    const h = harness(client);
+
+    const code = await h.run([
+      "export",
+      "diff",
+      "--project",
+      "p1",
+      "--base-round",
+      "a",
+      "--target-round",
+      "b",
+    ]);
+
+    expect(code).toBe(EXIT_OK);
+    expect(calls).toEqual([["p1", "a", "b"]]);
+    expect(JSON.parse(h.out.join(""))).toEqual(report);
   });
 });

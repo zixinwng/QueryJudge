@@ -35,6 +35,10 @@ export interface ExportFlags {
   gain?: "exp" | "linear";
   weight?: "frequency" | "none";
   relevanceThreshold?: number;
+  maxScore?: number;
+  limit?: number;
+  baseRound?: string;
+  targetRound?: string;
 }
 
 /** Metric-selection flags shared by export, baseline, and compare. */
@@ -100,6 +104,10 @@ const EXPORT_OPTIONS = {
   gain: { type: "string" },
   weight: { type: "string" },
   "relevance-threshold": { type: "string" },
+  "max-score": { type: "string" },
+  limit: { type: "string" },
+  "base-round": { type: "string" },
+  "target-round": { type: "string" },
 } as const;
 
 const COMPARE_OPTIONS = {
@@ -146,6 +154,17 @@ export function hasCompareOnlyFlags(flags: CompareFlags): boolean {
     flags.overallOnly === true ||
     flags.maxDrop !== undefined ||
     flags.maxQueryDrop !== undefined
+  );
+}
+
+/** True when a flag that only the downstream export actions understand was
+ * supplied. */
+export function hasDownstreamFlags(flags: ExportFlags): boolean {
+  return (
+    flags.maxScore !== undefined ||
+    flags.limit !== undefined ||
+    flags.baseRound !== undefined ||
+    flags.targetRound !== undefined
   );
 }
 
@@ -202,6 +221,18 @@ function parseNonNegative(raw: string, option: string): number {
   const value = Number(raw);
   if (!Number.isFinite(value) || value < 0) {
     throw new UsageError(`--${option} 必须是非负数`);
+  }
+  return value;
+}
+
+/** `--limit` for the low-score endpoint: 1..200, matching the worker. */
+function parseLimit(raw: string): number {
+  if (!/^\d+$/.test(raw)) {
+    throw new UsageError("--limit 必须是 1 到 200 之间的整数");
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 1 || value > 200) {
+    throw new UsageError("--limit 必须是 1 到 200 之间的整数");
   }
   return value;
 }
@@ -306,6 +337,21 @@ export function parseGlobalArgs(argv: string[]): ParsedGlobalArgs {
     exportFlags.relevanceThreshold = parseThreshold(
       String(values["relevance-threshold"]),
     );
+  }
+  if (values["max-score"] !== undefined) {
+    exportFlags.maxScore = parseNonNegative(
+      String(values["max-score"]),
+      "max-score",
+    );
+  }
+  if (values.limit !== undefined) {
+    exportFlags.limit = parseLimit(String(values.limit));
+  }
+  if (values["base-round"] !== undefined) {
+    exportFlags.baseRound = String(values["base-round"]);
+  }
+  if (values["target-round"] !== undefined) {
+    exportFlags.targetRound = String(values["target-round"]);
   }
 
   const baseline: BaselineFlags = {};

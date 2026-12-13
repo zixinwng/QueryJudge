@@ -87,6 +87,12 @@ qj export performance --project "$PROJECT" --format csv -o performance.csv
 
 # Full project archive (tar.gz; defaults to export.tar.gz).
 qj export project "$PROJECT" -o project.tar.gz
+
+# Low-score Bad Queries for a round (JSON; max_score/limit default to 1.5/20).
+qj export low-score "$ROUND" --max-score 1.5 --limit 20
+
+# Structured diff of two rounds in one project (JSON).
+qj export diff --project "$PROJECT" --base-round "$BASELINE_ROUND" --target-round "$ROUND"
 ```
 
 `-o -` writes to stdout. Relative paths resolve against the current directory.
