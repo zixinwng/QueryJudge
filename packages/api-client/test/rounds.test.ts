@@ -101,6 +101,92 @@ describe("rounds", () => {
 
     expect(fetchMock.mock.calls[0][0]).toBe("https://qj.example/v1/rounds/r%2F1");
   });
+
+  it("fetches low-score queries with optional filters", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => jsonResponse({ queries: [] }));
+    const client = createClient({ baseUrl: "https://qj.example", token: "t", fetch: fetchMock });
+
+    await client.rounds.lowScoreQueries("r1", { maxScore: 1.5, limit: 20 });
+    await client.rounds.lowScoreQueries("r1");
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://qj.example/v1/rounds/r1/low-score-queries?max_score=1.5&limit=20",
+    );
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "https://qj.example/v1/rounds/r1/low-score-queries",
+    );
+  });
+
+  it("returns low-score reasons and zero_result from the response", async () => {
+    const report = {
+      round_id: "r1",
+      max_score: 1.5,
+      limit: 20,
+      total: 1,
+      queries: [
+        {
+          query_id: "q1",
+          query: "apple",
+          avg_score: 0.5,
+          top_k_items: [],
+          reasons: ["标题不相关"],
+          zero_result: true,
+          error_tags: ["zero_result"],
+          daily_pv: null,
+        },
+      ],
+    };
+    const fetchMock = vi.fn().mockImplementation(() => jsonResponse(report));
+    const client = createClient({ baseUrl: "https://qj.example", token: "t", fetch: fetchMock });
+
+    await expect(client.rounds.lowScoreQueries("r1")).resolves.toEqual(report);
+  });
+
+  it("diffs two rounds under their project", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({}));
+    const client = createClient({ baseUrl: "https://qj.example", token: "t", fetch: fetchMock });
+
+    await client.rounds.diff("p1", "a/1", "b/2");
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://qj.example/v1/projects/p1/rounds/diff?base_round_id=a%2F1&target_round_id=b%2F2",
+    );
+  });
+});
+
+describe("webhooks", () => {
+  it("lists, creates, updates, and deletes project webhooks", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => jsonResponse({}));
+    const client = createClient({ baseUrl: "https://qj.example", token: "t", fetch: fetchMock });
+
+    await client.webhooks.list("p1");
+    await client.webhooks.create("p1", {
+      url: "https://caseloop.example.com/hook",
+      secret: "0123456789abcdef",
+    });
+    await client.webhooks.update("p1", "w1", { enabled: false });
+    await client.webhooks.delete("p1", "w1");
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://qj.example/v1/projects/p1/webhooks",
+    );
+    const createCall = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(createCall[0]).toBe("https://qj.example/v1/projects/p1/webhooks");
+    expect(createCall[1].method).toBe("POST");
+    expect(createCall[1].body).toBe(
+      JSON.stringify({
+        url: "https://caseloop.example.com/hook",
+        secret: "0123456789abcdef",
+      }),
+    );
+    const updateCall = fetchMock.mock.calls[2] as [string, RequestInit];
+    expect(updateCall[0]).toBe("https://qj.example/v1/projects/p1/webhooks/w1");
+    expect(updateCall[1].method).toBe("PATCH");
+    expect(updateCall[1].body).toBe(JSON.stringify({ enabled: false }));
+    const deleteCall = fetchMock.mock.calls[3] as [string, RequestInit];
+    expect(deleteCall[0]).toBe("https://qj.example/v1/projects/p1/webhooks/w1");
+    expect(deleteCall[1].method).toBe("DELETE");
+  });
 });
 
 describe("performance", () => {

@@ -1,7 +1,10 @@
 import type {
+  LowScoreOptions,
+  LowScoreQueriesResponse,
   MetricsOptions,
   RequestOptions,
   Round,
+  RoundDiff,
   RoundMetrics,
   RoundProgress,
   RoundsResource,
@@ -69,6 +72,32 @@ export function createRoundsResource(request: RequestFn): RoundsResource {
         "GET",
         `/rounds/${encodeURIComponent(a)}/compare/${encodeURIComponent(b)}`,
         { query: { k: opts?.k } },
+      );
+    },
+
+    lowScoreQueries(roundId, opts?: LowScoreOptions) {
+      return request<LowScoreQueriesResponse>(
+        "GET",
+        `/rounds/${encodeURIComponent(roundId)}/low-score-queries`,
+        {
+          query: {
+            max_score: opts?.maxScore,
+            limit: opts?.limit,
+          },
+        },
+      );
+    },
+
+    diff(projectId, baseRoundId, targetRoundId) {
+      return request<RoundDiff>(
+        "GET",
+        `/projects/${encodeURIComponent(projectId)}/rounds/diff`,
+        {
+          query: {
+            base_round_id: baseRoundId,
+            target_round_id: targetRoundId,
+          },
+        },
       );
     },
 

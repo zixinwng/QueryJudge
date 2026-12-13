@@ -18,6 +18,7 @@ import { createQuerySetsResource } from "./resources/query-sets.js";
 import { createLlmCalibrationsResource } from "./resources/round-ops.js";
 import { createRoundsResource } from "./resources/rounds.js";
 import { createSearchSourcesResource } from "./resources/search-sources.js";
+import { createWebhooksResource } from "./resources/webhooks.js";
 import type {
   ClientOptions,
   QueryJudgeClient,
@@ -183,6 +184,7 @@ export function createClient(options: ClientOptions): QueryJudgeClient {
     goldenTasks: createGoldenTasksResource(request),
     searchSources: createSearchSourcesResource(request),
     llmConfigs: createLlmConfigsResource(request),
+    webhooks: createWebhooksResource(request),
   };
 }
 

@@ -100,6 +100,97 @@ export interface MetricsOptions {
   perQuery?: boolean;
 }
 
+/** Options for the low-score Bad Query endpoint. */
+export interface LowScoreOptions {
+  maxScore?: number;
+  limit?: number;
+}
+
+/** One low-scoring query returned by `GET /rounds/:id/low-score-queries`. */
+export interface LowScoreQuery {
+  query_id: string;
+  query: string;
+  avg_score: number;
+  top_k_items: Array<{
+    rank: number;
+    product_id: string;
+    title: string;
+    grade: number | null;
+  }>;
+  /** Deduplicated non-empty judgment reasons from finalized Top-K pairs. */
+  reasons: string[];
+  /** True when the round has no pairs at all for this query. */
+  zero_result: boolean;
+  error_tags: string[];
+  daily_pv: number | null;
+}
+
+/** Low-score report returned by `GET /rounds/:id/low-score-queries`. */
+export interface LowScoreQueriesResponse {
+  round_id: string;
+  max_score: number;
+  limit: number;
+  total: number;
+  queries: LowScoreQuery[];
+}
+
+/** One improved/regressed query in the structured round diff. */
+export interface RoundDiffQueryChange {
+  query_id: string;
+  query: string;
+  base_score: number;
+  target_score: number;
+  delta: number;
+}
+
+/** One side of the structured round diff. */
+export interface RoundDiffSide {
+  round_id: string;
+  name: string;
+  overall_ndcg_at_k: number | null;
+  zero_result_rate: number;
+  zero_result_queries: number;
+  queries: number;
+}
+
+/** Structured two-round diff returned by `GET /projects/:id/rounds/diff`. */
+export interface RoundDiff {
+  project_id: string;
+  k: number;
+  base: RoundDiffSide;
+  target: RoundDiffSide;
+  ndcg_delta: number | null;
+  zero_result_rate_delta: number;
+  improved_queries: RoundDiffQueryChange[];
+  regressed_queries: RoundDiffQueryChange[];
+}
+
+/** A project webhook as returned by the API (secrets only on create/rotate). */
+export interface Webhook {
+  id: string;
+  url: string;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+  /** Present only in create/secret-rotation responses. */
+  secret?: string;
+}
+
+/** Project webhook CRUD endpoints. */
+export interface WebhooksResource {
+  list(projectId: string): Promise<{ items: Webhook[] }>;
+  create(
+    projectId: string,
+    body: { url: string; secret?: string; enabled?: boolean },
+  ): Promise<Webhook>;
+  update(
+    projectId: string,
+    webhookId: string,
+    body: { url?: string; secret?: string; enabled?: boolean },
+  ): Promise<Webhook>;
+  delete(projectId: string, webhookId: string): Promise<void>;
+}
+
 /** Round and metrics endpoints used by the CLI and MCP. */
 export interface RoundsResource {
   list(projectId: string, query?: { page?: number; page_size?: number }): Promise<unknown>;
@@ -109,6 +200,15 @@ export interface RoundsResource {
   progress(roundId: string): Promise<RoundProgress>;
   metrics(roundId: string, opts?: MetricsOptions): Promise<RoundMetrics>;
   compare(a: string, b: string, opts?: { k?: number }): Promise<unknown>;
+  lowScoreQueries(
+    roundId: string,
+    opts?: LowScoreOptions,
+  ): Promise<LowScoreQueriesResponse>;
+  diff(
+    projectId: string,
+    baseRoundId: string,
+    targetRoundId: string,
+  ): Promise<RoundDiff>;
   importResults(roundId: string, body: Record<string, unknown>): Promise<unknown>;
   retryFetch(roundId: string): Promise<unknown>;
   retryAnnotate(roundId: string): Promise<unknown>;
@@ -294,4 +394,6 @@ export interface QueryJudgeClient {
   searchSources: SearchSourcesResource;
   /** LLM judge configuration endpoints. */
   llmConfigs: LlmConfigsResource;
+  /** Project webhook CRUD endpoints. */
+  webhooks: WebhooksResource;
 }
