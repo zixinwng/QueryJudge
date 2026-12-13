@@ -13,6 +13,8 @@ import {
 } from "../db/schema";
 import { parseLevels } from "../judging/grading";
 import { jsonColumn } from "../judging/json";
+import { findLowScoreQueries } from "../judging/low-score";
+import { diffRoundReports } from "../judging/round-diff";
 import {
   computeMetrics,
   resolveRoundGrades,
@@ -107,6 +109,25 @@ function parseSingleK(raw: string | undefined): number | null {
   if (!/^\d+$/.test(trimmed)) return null;
   const k = Number(trimmed);
   return k > 0 ? k : null;
+}
+
+/** Parses `max_score` for the low-score endpoint: a non-negative decimal
+ * (default 1.5). Exponent notation and empty strings are rejected. */
+function parseMaxScore(raw: string | undefined): number | null {
+  if (raw === undefined) return 1.5;
+  const trimmed = raw.trim();
+  if (!/^\d+(\.\d+)?$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/** Parses `limit` for the low-score endpoint: 1..200 (default 20). */
+function parseLowScoreLimit(raw: string | undefined): number | null {
+  if (raw === undefined) return 20;
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const limit = Number(trimmed);
+  return limit >= 1 && limit <= 200 ? limit : null;
 }
 
 function invalidParams(c: { json: (body: unknown, status: number) => Response }, detail: string): Response {
@@ -257,6 +278,114 @@ app.get(
           }
         : {}),
     });
+  },
+);
+
+/**
+ * Low-score Bad Query retrieval for downstream ingestion (CaseLoop), PM/admin
+ * only.
+ *
+ * GET /api/rounds/:id/low-score-queries?max_score=1.5&limit=20
+ *
+ * The round-average relevance score is the mean final grade across the
+ * round's finalized pairs for a query (the same resolution as /metrics).
+ * Queries with no pairs (zero-result) score 0 and are included when the
+ * round's query-set membership or fetch jobs prove they belong to the round.
+ * Results are ordered lowest score first and capped at `limit`; `total`
+ * reports the number of matching queries before the cap.
+ */
+app.get(
+  "/rounds/:id/low-score-queries",
+  requireRole("tenant_admin", "project_manager"),
+  async (c) => {
+    const db = dbFor(c);
+    const roundId = c.req.param("id") ?? "";
+    const tenantId = c.get("tenantId");
+
+    const found = await findOwningRound(db, roundId, tenantId);
+    if (!found) {
+      return c.json({ error: "not_found" }, 404);
+    }
+
+    const maxScore = parseMaxScore(c.req.query("max_score"));
+    if (maxScore === null) {
+      return invalidParams(c, "max_score must be a non-negative number");
+    }
+    const limit = parseLowScoreLimit(c.req.query("limit"));
+    if (limit === null) {
+      return invalidParams(c, "limit must be an integer between 1 and 200");
+    }
+
+    const levels = parseLevels(found.gradingConfig);
+    const result = await findLowScoreQueries(db, found.round, {
+      maxScore,
+      limit,
+      relevanceThreshold: Math.max(1, levels - 2),
+    });
+
+    return c.json({
+      round_id: found.round.id,
+      max_score: maxScore,
+      limit,
+      total: result.total,
+      queries: result.queries,
+    });
+  },
+);
+
+/**
+ * Structured round-to-round report diff, PM/admin only.
+ *
+ * GET /api/projects/:id/rounds/diff?base_round_id=…&target_round_id=…
+ *
+ * Both rounds must belong to the path project and the caller's tenant;
+ * cross-tenant, cross-project, and unknown ids are indistinguishable 404s.
+ * Missing ids and self-comparison are parameter errors. The metric basis is
+ * fixed at NDCG@10 (exp gain, frequency weighting, project default relevance
+ * threshold) — the same basis as the existing compare endpoint — so two diffs
+ * remain comparable over time.
+ */
+app.get(
+  "/projects/:id/rounds/diff",
+  requireRole("tenant_admin", "project_manager"),
+  async (c) => {
+    const db = dbFor(c);
+    const projectId = c.req.param("id") ?? "";
+    const tenantId = c.get("tenantId");
+    const baseRoundId = c.req.query("base_round_id") ?? "";
+    const targetRoundId = c.req.query("target_round_id") ?? "";
+
+    if (baseRoundId === "" || targetRoundId === "") {
+      return invalidParams(
+        c,
+        "base_round_id and target_round_id are required",
+      );
+    }
+    if (baseRoundId === targetRoundId) {
+      return invalidParams(c, "cannot diff a round with itself");
+    }
+
+    const [foundBase, foundTarget] = await Promise.all([
+      findOwningRound(db, baseRoundId, tenantId),
+      findOwningRound(db, targetRoundId, tenantId),
+    ]);
+    if (
+      !foundBase ||
+      !foundTarget ||
+      foundBase.round.projectId !== projectId ||
+      foundTarget.round.projectId !== projectId
+    ) {
+      return c.json({ error: "not_found" }, 404);
+    }
+
+    const levels = parseLevels(foundBase.gradingConfig);
+    const diff = await diffRoundReports(
+      db,
+      foundBase.round,
+      foundTarget.round,
+      Math.max(1, levels - 2),
+    );
+    return c.json({ project_id: projectId, ...diff });
   },
 );
 
