@@ -5,8 +5,10 @@
  *   Workers) and key-order independent: it serializes only the configured
  *   fields in their given order, treating missing values as "".
  * - `queryHash` is synchronous (pure-JS sha256, no deps, output compatible
- *   with WebCrypto/SubtleCrypto) over normalized text:
- *   trim + collapse runs of whitespace to a single space + lowercase.
+ *   with WebCrypto/SubtleCrypto) over the CONTRACTS §1 normalized text:
+ *   NFKC + trim + collapse runs of whitespace to a single space + lowercase.
+ * - `legacyQueryHash` is the pre-NFKC formula, kept only to resolve rows
+ *   written before the contract change (gate ingestion fallback).
  */
 
 const K = [
@@ -92,15 +94,24 @@ export function sha256Hex(input: string): string {
 }
 
 function normalizeQueryText(text: string): string {
-  return text.trim().replace(/\s+/g, " ").toLowerCase();
+  return text.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 /**
- * sha256 hex of the normalized query text. Synchronous (pure JS, no deps),
- * output matches `crypto.subtle.digest("SHA-256", ...)`.
+ * sha256 hex of the contract-normalized query text. Synchronous (pure JS, no
+ * deps), output matches `crypto.subtle.digest("SHA-256", ...)`.
  */
 export function queryHash(text: string): string {
   return sha256Hex(normalizeQueryText(text));
+}
+
+/**
+ * Pre-NFKC query hash (trim + collapse + lowercase). Only used to find rows
+ * stored before CONTRACTS §1 NFKC normalization; new rows always use
+ * {@link queryHash}.
+ */
+export function legacyQueryHash(text: string): string {
+  return sha256Hex(text.trim().replace(/\s+/g, " ").toLowerCase());
 }
 
 function canonicalize(fields: string[], product: Record<string, unknown>): string {

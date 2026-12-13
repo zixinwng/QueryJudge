@@ -350,6 +350,7 @@ describe("postgres database port", () => {
       grade: 3,
       reason: "rel",
       confidence: null,
+      symptomTagsJson: null,
       jobId: fixture.jobId,
       roundId: fixture.roundId,
       attempts: 0,
@@ -385,6 +386,7 @@ describe("postgres database port", () => {
           pairId: fixture.pairId,
           grade: 4,
           reason: "reuse",
+          symptomTagsJson: null,
           at,
         }),
         tx
@@ -436,6 +438,7 @@ describe("postgres database port", () => {
           id: judgmentId,
           pairId: fixture.pairId,
           reason: "exempt",
+          symptomTagsJson: null,
           at,
         }),
         tx

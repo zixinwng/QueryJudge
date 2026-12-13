@@ -2,10 +2,12 @@
 
 ## 项目概览与技术栈
 - **定位**：搜索相关性评估平台，支持人工标注、质检、LLM 预标注与级联校准（pnpm Monorepo）。
-  - **边界说明**：统一承接 SearchLab 体系内的离线相关性评测与回归验收职责；Badcase 治理归属 `CaseLoop`，规则生成与沙箱回放归属 `RulePilot`，线上流量实验归属 `TrafficLab`。
+  - **边界说明**：统一承接 SearchLab 体系内的离线相关性评测、回归门禁（`gate_runs`）与验收职责；Badcase 治理归属 `CaseLoop`，规则生成与沙箱回放归属 `RulePilot`，线上流量实验归属 `TrafficLab`。
 - **技术栈**：TypeScript、Hono、Drizzle ORM（SQLite/D1 与 PostgreSQL 双方言）、Vue 3 + Pinia + Vue I18n、Vitest、Node.js `>=22.12`。
 - **目录结构**：
-  - `packages/core`：共享领域模型、SQLite（`drizzle/`）与 PG（`drizzle-pg/`）Schema、Hono 路由（`packages/core/src/routes/`）
+  - `packages/core`：共享领域模型、SQLite（`drizzle/`，当前迁移至 `0018`）与 PG（`drizzle-pg/`）Schema、Hono 路由（`packages/core/src/routes/`）
+  - `packages/core/src/gates/`：离线回归门禁领域（请求校验、指标/阈值判定、fast/hybrid 生命周期与完成回调）
+  - `packages/core/src/judging/`：评分、指纹（`queryHash` NFKC）、症状标签、复用/终局、低分查询（含游标分页）与轮次状态
   - `packages/worker`：Cloudflare Workers + D1 + Queue 宿主
   - `packages/server`：Node.js + SQLite / PostgreSQL 宿主
   - `packages/web`：Vue 3 评估工作台

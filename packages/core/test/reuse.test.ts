@@ -341,6 +341,30 @@ describe("detectReuse", () => {
     expect(await judgmentsOf(racingPairId)).toHaveLength(1);
   });
 
+  it("propagates the gold label's symptom tags onto the reused judgment", async () => {
+    const [active] = (await labelsOf("p-same")).filter((label) => label.active === 1);
+    expect(active).toBeDefined();
+    await db
+      .update(goldLabels)
+      .set({ symptomTagsJson: '["attribute_mismatch"]' })
+      .where(eq(goldLabels.id, active.id));
+
+    const taggedRoundId = await makeRound("round-tagged-reuse");
+    const taggedPairId = await makePair(
+      taggedRoundId,
+      "p-same",
+      specFor(2, "p-same"),
+    );
+    const taggedReport = await detectReuse(db, taggedRoundId);
+    expect(taggedReport.reused).toBe(1);
+
+    const rows = await judgmentsOf(taggedPairId);
+    expect(rows).toHaveLength(1);
+    expect(JSON.parse(rows[0].symptomTagsJson ?? "[]")).toEqual([
+      "attribute_mismatch",
+    ]);
+  });
+
   it("rejects an unknown round id", async () => {
     await expect(detectReuse(db, crypto.randomUUID())).rejects.toThrow("round not found");
   });

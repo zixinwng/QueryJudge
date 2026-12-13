@@ -223,6 +223,7 @@ export const judgments = pgTable(
     // M9: optional LLM confidence in [0, 1]; null for human votes and for
     // pre-0015 LLM votes.
     confidence: doublePrecision("confidence"),
+    symptomTagsJson: cText("symptom_tags_json"),
     judgeId: cText("judge_id").references(() => users.id),
     // M7: set on source='llm' votes to record which config produced them;
     // null on human/arbitration/reused/resample rows. A real FK (not plain
@@ -292,6 +293,7 @@ export const goldLabels = pgTable(
     // Fingerprint of the snapshot the label was finalized against (M3).
     // Null for pre-M3 labels — reuse detection treats null as stale.
     fingerprint: cText("fingerprint"),
+    symptomTagsJson: cText("symptom_tags_json"),
     version: integer("version").notNull().default(1),
     source: cText("source").notNull(),
     active: integer("active").notNull().default(1),

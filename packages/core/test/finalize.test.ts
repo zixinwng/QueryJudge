@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   evalRounds,
   goldLabels,
+  judgments,
   pairs,
   productSnapshots,
   projects,
@@ -399,5 +400,36 @@ describe("finalizePair", () => {
     await expect(
       finalizePair(db, crypto.randomUUID(), 2, "human"),
     ).rejects.toThrow("pair not found");
+  });
+
+  it("aggregates finalized judgment symptom tags in first-seen order", async () => {
+    const product = "prod-tags";
+    const pairId = await makePair("tags", product);
+    await db.insert(judgments).values([
+      {
+        id: "j-tags-1",
+        pairId,
+        source: "human",
+        grade: 2,
+        symptomTagsJson: '["attribute_mismatch"]',
+        createdAt: new Date("2026-01-01T00:00:00Z"),
+      },
+      {
+        id: "j-tags-2",
+        pairId,
+        source: "human",
+        grade: 2,
+        symptomTagsJson: '["attribute_mismatch","price_mismatch"]',
+        createdAt: new Date("2026-01-01T00:00:01Z"),
+      },
+    ]);
+
+    await finalizePair(db, pairId, 2, "human");
+    const labels = await activeLabels(product);
+    expect(labels).toHaveLength(1);
+    expect(JSON.parse(labels[0].symptomTagsJson ?? "[]")).toEqual([
+      "attribute_mismatch",
+      "price_mismatch",
+    ]);
   });
 });

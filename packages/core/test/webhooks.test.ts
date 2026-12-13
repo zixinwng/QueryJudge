@@ -3,7 +3,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createSession } from "../src/auth/session";
 import { encryptCredential, loadCredentialKey } from "../src/crypto/credentials";
 import {
+  auditLogs,
   evalRounds,
+  gateRuns,
   judgments,
   memberships,
   pairs,
@@ -17,6 +19,7 @@ import {
 } from "../src/db/schema";
 import { syncRoundStatus } from "../src/judging/round-status";
 import {
+  dispatchGateCompletedWebhooks,
   dispatchRoundCompletedWebhooks,
   setWebhookFetchImpl,
 } from "../src/webhooks/dispatch";
@@ -61,7 +64,12 @@ async function makeUser(
 
 async function makeEncryptedWebhook(
   project: string,
-  opts: { url?: string; enabled?: 0 | 1; secret?: string } = {},
+  opts: {
+    url?: string;
+    enabled?: 0 | 1;
+    secret?: string;
+    events?: string[];
+  } = {},
 ): Promise<string> {
   const key = await loadCredentialKey({ CREDENTIAL_KEY: HEX_KEY });
   const secret = opts.secret ?? SIGNING_SECRET;
@@ -72,6 +80,7 @@ async function makeEncryptedWebhook(
     url: opts.url ?? "https://caseloop.example.com/hooks/queryjudge",
     secret: await encryptCredential(key!, secret),
     enabled: opts.enabled ?? 1,
+    eventsJson: JSON.stringify(opts.events ?? ["round.completed"]),
   });
   return id;
 }
@@ -124,6 +133,53 @@ async function makeRoundWithLowScoreQuery(project: string): Promise<string> {
     grade: 0,
   });
   return roundId;
+}
+
+async function makeCompletedGate(
+  project: string,
+  candidateRoundId: string,
+): Promise<string> {
+  const id = `gate_${crypto.randomUUID()}`;
+  const now = new Date();
+  await db.insert(gateRuns).values({
+    id,
+    tenantId,
+    projectId: project,
+    idempotencyKey: `key-${id}`,
+    mode: "fast_llm",
+    status: "completed",
+    verdict: "fail",
+    sourceRefJson: JSON.stringify({
+      system: "rulepilot",
+      ruleset_id: "rs_main",
+      ruleset_version: "rp-main-v13",
+    }),
+    candidateRoundId,
+    thresholdsJson: "{}",
+    metricsJson: JSON.stringify({
+      k: 10,
+      baseline_ndcg: 0.7,
+      candidate_ndcg: 0.6,
+      ndcg_delta: -0.1,
+      zero_result_rate_delta: 0,
+      target_improved_ratio: 0,
+      regressed_query_count: 1,
+    }),
+    failedChecksJson: JSON.stringify(["max_ndcg_drop"]),
+    regressedQueriesJson: JSON.stringify([
+      {
+        query_id: "q1",
+        query: "iphone",
+        base_score: 0.7,
+        target_score: 0.6,
+        delta: -0.1,
+      },
+    ]),
+    completedAt: now,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return id;
 }
 
 function postWebhook(body: unknown, cookie?: string): Promise<Response> {
@@ -346,8 +402,21 @@ describe("round.completed webhook dispatch", () => {
 
     const headers = first.init.headers as Record<string, string>;
     expect(headers["x-qj-event"]).toBe("round.completed");
+    expect(headers["x-searchlab-event"]).toBe("round.completed");
     expect(headers["x-qj-signature"]).toBe(
       `sha256=${await hmacHex(SIGNING_SECRET, body)}`,
+    );
+    expect(headers["x-searchlab-signature"]).toBe(
+      `sha256=${await hmacHex(SIGNING_SECRET, body)}`,
+    );
+    expect(headers["x-searchlab-delivery-id"]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(headers["x-qj-delivery-id"]).toBe(
+      headers["x-searchlab-delivery-id"],
+    );
+    const second = calls.find((call) => call.url.endsWith("/hooks/two"))!;
+    const secondHeaders = second.init.headers as Record<string, string>;
+    expect(secondHeaders["x-searchlab-delivery-id"]).not.toBe(
+      headers["x-searchlab-delivery-id"],
     );
     expect(firstId).not.toBe(secondId);
   });
@@ -399,5 +468,160 @@ describe("round.completed webhook dispatch", () => {
     expect(tasks).toHaveLength(1);
     await Promise.all(tasks);
     expect(calls).toEqual(["https://caseloop.example.com/hooks/sync"]);
+  });
+});
+
+describe("webhook event subscriptions and gate payload", () => {
+  it("filters events and gate rounds never emit round.completed", async () => {
+    const project = await makeProject("event filtering");
+    const roundId = await makeRoundWithLowScoreQuery(project);
+    await makeEncryptedWebhook(project, {
+      url: "https://consumer.example.com/round",
+      events: ["gate.completed"],
+    });
+    const calls: string[] = [];
+    setWebhookFetchImpl(async (input) => {
+      calls.push(String(input));
+      return new Response("ok", { status: 200 });
+    });
+
+    await dispatchRoundCompletedWebhooks(db, { credentialKey: HEX_KEY }, roundId);
+    expect(calls).toEqual([]);
+  });
+
+  it("suppresses round.completed for completed gate rounds", async () => {
+    const project = await makeProject("gate round suppression");
+    const roundId = await makeRoundWithLowScoreQuery(project);
+    await makeEncryptedWebhook(project, {
+      url: "https://consumer.example.com/round",
+      events: ["round.completed"],
+    });
+    await db
+      .update(evalRounds)
+      .set({ config: JSON.stringify({ gate_run_id: "gate_missing" }) })
+      .where(eq(evalRounds.id, roundId));
+
+    const calls: string[] = [];
+    setWebhookFetchImpl(async (input) => {
+      calls.push(String(input));
+      return new Response("ok", { status: 200 });
+    });
+    await syncRoundStatus(db, roundId, {
+      config: { masterKey: "test-master", credentialKey: HEX_KEY, demoMode: false },
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("delivers the contract gate payload with standard and legacy headers", async () => {
+    const project = await makeProject("gate payload");
+    const roundId = await makeRoundWithLowScoreQuery(project);
+    const gateRunId = await makeCompletedGate(project, roundId);
+    const firstId = await makeEncryptedWebhook(project, {
+      url: "https://consumer.example.com/gate-one",
+      events: ["gate.completed"],
+    });
+    const secondId = await makeEncryptedWebhook(project, {
+      url: "https://consumer.example.com/gate-two",
+      events: ["gate.completed"],
+    });
+    await makeEncryptedWebhook(project, {
+      url: "https://consumer.example.com/round-only",
+      events: ["round.completed"],
+    });
+
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    setWebhookFetchImpl(async (input, init) => {
+      calls.push({ url: String(input), init: init ?? {} });
+      return new Response("ok", { status: 200 });
+    });
+
+    const outcome = await dispatchGateCompletedWebhooks(
+      db,
+      { credentialKey: HEX_KEY },
+      gateRunId,
+    );
+    expect(outcome).toMatchObject({ attempted: 2, delivered: 2, failed: 0 });
+    expect(calls.map((call) => call.url).sort()).toEqual([
+      "https://consumer.example.com/gate-one",
+      "https://consumer.example.com/gate-two",
+    ]);
+
+    const call = calls.find((entry) => entry.url.endsWith("gate-one"))!;
+    const body = String(call.init.body);
+    const payload = JSON.parse(body) as Record<string, unknown>;
+    expect(payload).toMatchObject({
+      event: "gate.completed",
+      gate_run_id: gateRunId,
+      round_id: roundId,
+      status: "completed",
+      mode: "fast_llm",
+      verdict: "fail",
+      failed_checks: ["max_ndcg_drop"],
+      source_ref: {
+        system: "rulepilot",
+        ruleset_id: "rs_main",
+        ruleset_version: "rp-main-v13",
+      },
+    });
+    expect(payload.metrics).toMatchObject({
+      k: 10,
+      baseline_ndcg: 0.7,
+      candidate_ndcg: 0.6,
+      ndcg_delta: -0.1,
+    });
+    expect(payload.regressed_queries).toEqual([
+      {
+        query_id: "q1",
+        query: "iphone",
+        base_score: 0.7,
+        target_score: 0.6,
+        delta: -0.1,
+      },
+    ]);
+
+    const headers = call.init.headers as Record<string, string>;
+    expect(headers["x-searchlab-event"]).toBe("gate.completed");
+    expect(headers["x-searchlab-signature"]).toBe(
+      `sha256=${await hmacHex(SIGNING_SECRET, body)}`,
+    );
+    expect(headers["x-qj-signature"]).toBe(headers["x-searchlab-signature"]);
+    expect(headers["x-searchlab-delivery-id"]).toMatch(/^[0-9a-f-]{36}$/);
+    const other = calls.find((entry) => entry.url.endsWith("gate-two"))!;
+    expect(
+      (other.init.headers as Record<string, string>)["x-searchlab-delivery-id"],
+    ).not.toBe(headers["x-searchlab-delivery-id"]);
+    expect(firstId).not.toBe(secondId);
+  });
+
+  it("isolates delivery failures and records them in audit_logs", async () => {
+    const project = await makeProject("gate failure");
+    const roundId = await makeRoundWithLowScoreQuery(project);
+    const gateRunId = await makeCompletedGate(project, roundId);
+    const hookId = await makeEncryptedWebhook(project, {
+      url: "https://consumer.example.com/gate-fail",
+      events: ["gate.completed"],
+    });
+    setWebhookFetchImpl(async () => {
+      throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
+    });
+
+    await expect(
+      dispatchGateCompletedWebhooks(db, { credentialKey: HEX_KEY }, gateRunId),
+    ).resolves.toMatchObject({ attempted: 1, delivered: 0, failed: 1 });
+
+    const [gate] = await db
+      .select({ status: gateRuns.status, verdict: gateRuns.verdict })
+      .from(gateRuns)
+      .where(eq(gateRuns.id, gateRunId));
+    expect(gate).toEqual({ status: "completed", verdict: "fail" });
+    const audits = await db
+      .select()
+      .from(auditLogs)
+      .where(eq(auditLogs.action, "webhook.delivery_failed"));
+    expect(
+      audits.some(
+        (row) => row.entityId === hookId && row.projectId === project,
+      ),
+    ).toBe(true);
   });
 });

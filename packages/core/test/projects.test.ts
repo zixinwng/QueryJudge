@@ -324,4 +324,104 @@ describe("project CRUD with tenant scoping", () => {
       .filter((id) => id.includes("-order-"));
     expect(mine).toEqual(["aa-order-2", "mm-order-3", "zz-order-1"]);
   });
+
+  it("returns the disabled symptom-tag default on create and get", async () => {
+    const created = await fetchProjects("", {
+      method: "POST",
+      cookie: adminCookie,
+      body: JSON.stringify({ name: "symptom-defaults" }),
+    });
+    expect(created.status).toBe(201);
+    const project = (await created.json()) as {
+      id: string;
+      symptomTagsConfig: unknown;
+    };
+    expect(project.symptomTagsConfig).toEqual({
+      enabled: false,
+      require_below_grade: null,
+      tags: [],
+    });
+
+    const got = await fetchProjects(`/${project.id}`, { cookie: adminCookie });
+    expect(got.status).toBe(200);
+    expect(
+      ((await got.json()) as { symptomTagsConfig: unknown }).symptomTagsConfig,
+    ).toEqual(project.symptomTagsConfig);
+  });
+
+  it("round-trips a valid symptom taxonomy through PATCH", async () => {
+    const created = await fetchProjects("", {
+      method: "POST",
+      cookie: adminCookie,
+      body: JSON.stringify({ name: "symptom-roundtrip" }),
+    });
+    const { id } = (await created.json()) as { id: string };
+    const config = {
+      enabled: true,
+      require_below_grade: 2,
+      tags: [
+        { key: "category_mismatch", label: "类目不符" },
+        { key: "price_mismatch", label: "价格不符", description: "价格明显偏离" },
+      ],
+    };
+
+    const patched = await fetchProjects(`/${id}`, {
+      method: "PATCH",
+      cookie: adminCookie,
+      body: JSON.stringify({ symptomTagsConfig: config }),
+    });
+    expect(patched.status).toBe(200);
+    expect(
+      ((await patched.json()) as { symptomTagsConfig: unknown }).symptomTagsConfig,
+    ).toEqual(config);
+
+    const got = await fetchProjects(`/${id}`, { cookie: adminCookie });
+    expect(
+      ((await got.json()) as { symptomTagsConfig: unknown }).symptomTagsConfig,
+    ).toEqual(config);
+  });
+
+  it("rejects duplicate, malformed, and out-of-range symptom configs with invalid_request", async () => {
+    const created = await fetchProjects("", {
+      method: "POST",
+      cookie: adminCookie,
+      body: JSON.stringify({ name: "symptom-invalid" }),
+    });
+    const { id } = (await created.json()) as { id: string };
+
+    for (const symptomTagsConfig of [
+      {
+        enabled: true,
+        require_below_grade: null,
+        tags: [
+          { key: "category_mismatch", label: "a" },
+          { key: "category_mismatch", label: "b" },
+        ],
+      },
+      {
+        enabled: true,
+        require_below_grade: null,
+        tags: [{ key: "CategoryMismatch", label: "a" }],
+      },
+      { enabled: true, require_below_grade: 4, tags: [] },
+      { enabled: true, require_below_grade: -1, tags: [] },
+    ]) {
+      const res = await fetchProjects(`/${id}`, {
+        method: "PATCH",
+        cookie: adminCookie,
+        body: JSON.stringify({ symptomTagsConfig }),
+      });
+      expect(res.status, JSON.stringify(symptomTagsConfig)).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toBe(
+        "invalid_request",
+      );
+    }
+
+    // Nothing was persisted by any rejected patch.
+    const got = await fetchProjects(`/${id}`, { cookie: adminCookie });
+    expect(
+      ((await got.json()) as { symptomTagsConfig: { enabled: boolean } })
+        .symptomTagsConfig.enabled,
+    ).toBe(false);
+  });
 });

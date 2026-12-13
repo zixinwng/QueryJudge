@@ -30,4 +30,21 @@ export type { LlmMessageBody, LlmBatch } from "./llm/annotate-consumer";
 export { seedDemoData } from "./demo/seed";
 export { seedDemoBase } from "./demo/seed-base";
 export { runHourlyRecovery } from "./judging/recovery";
+export {
+  CONTENT_SYMPTOM_TAGS,
+  DEFAULT_SYMPTOM_TAGS_CONFIG,
+  ECOMMERCE_SYMPTOM_TAGS,
+  SYMPTOM_TAG_PRESETS,
+  filterLlmSymptomTags,
+  parseSymptomTagsConfig,
+  presetTags,
+  validateHumanSymptomTags,
+  validateSymptomTagsConfig,
+} from "./judging/symptom-tags";
+export type {
+  HumanSymptomTagError,
+  LlmSymptomTagFilter,
+  SymptomTag,
+  SymptomTagsConfig,
+} from "./judging/symptom-tags";
 export { DEMO_RESET_CRON, isDemoMode } from "./demo/gate";

@@ -20,6 +20,10 @@ import {
 import { checkBreaker, parseQcConfig } from "../judging/breaker";
 import { parseLevels, reasonRequired, validateGrade } from "../judging/grading";
 import { syncRoundStatus } from "../judging/round-status";
+import {
+  parseSymptomTagsConfig,
+  validateHumanSymptomTags,
+} from "../judging/symptom-tags";
 import { resolvePairVotes } from "../judging/votes";
 import { requireAuth } from "../middleware/auth";
 import { tenantScope, type TenantAppEnv } from "../middleware/tenant";
@@ -42,6 +46,7 @@ async function loadAssignmentContext(db: Db, assignmentId: string, tenantId: str
       roundId: pairs.roundId,
       projectId: projects.id,
       gradingConfig: projects.gradingConfig,
+      symptomTagsConfig: projects.symptomTagsConfig,
     })
     .from(assignments)
     .innerJoin(pairs, eq(assignments.pairId, pairs.id))
@@ -448,7 +453,11 @@ app.post("/tasks/:assignmentId/submit", async (c) => {
   } catch {
     body = null;
   }
-  const payload = (body ?? {}) as { grade?: unknown; reason?: unknown };
+  const payload = (body ?? {}) as {
+    grade?: unknown;
+    reason?: unknown;
+    symptom_tags?: unknown;
+  };
 
   const grade = validateGrade(payload.grade, parseLevels(ctx.gradingConfig));
   if (grade === null) {
@@ -460,6 +469,15 @@ app.post("/tasks/:assignmentId/submit", async (c) => {
       : null;
   if (reasonRequired(grade) && reason === null) {
     return c.json({ error: "reason_required" }, 400);
+  }
+
+  const tagResult = validateHumanSymptomTags(
+    parseSymptomTagsConfig(ctx.symptomTagsConfig),
+    payload.symptom_tags,
+    grade,
+  );
+  if (!tagResult.ok) {
+    return c.json({ error: tagResult.error }, 400);
   }
 
   if (!(await claimAssignmentSubmission(db, assignmentId, userId, dbNow()))) {
@@ -484,6 +502,8 @@ app.post("/tasks/:assignmentId/submit", async (c) => {
     source: "human",
     grade,
     reason,
+    symptomTagsJson:
+      tagResult.tags.length > 0 ? JSON.stringify(tagResult.tags) : null,
     judgeId: userId,
   });
 

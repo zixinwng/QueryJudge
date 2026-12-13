@@ -201,6 +201,9 @@ export const judgments = sqliteTable(
     // M9: optional LLM confidence in [0, 1]; null for human votes and for
     // pre-0015 LLM votes.
     confidence: real("confidence"),
+    // Project-configured business symptom tags (JSON string array); null on
+    // historical rows, which every read path serializes as [].
+    symptomTagsJson: text("symptom_tags_json"),
     judgeId: text("judge_id").references(() => users.id),
     // M7: set on source='llm' votes to record which config produced them;
     // null on human/arbitration/reused/resample rows. A real FK (not plain
@@ -270,6 +273,8 @@ export const goldLabels = sqliteTable(
     // Fingerprint of the snapshot the label was finalized against (M3).
     // Null for pre-M3 labels — reuse detection treats null as stale.
     fingerprint: text("fingerprint"),
+    // Union of the finalized judgments' symptom tags, first-seen order.
+    symptomTagsJson: text("symptom_tags_json"),
     version: integer("version").notNull().default(1),
     source: text("source").notNull(),
     active: integer("active").notNull().default(1),

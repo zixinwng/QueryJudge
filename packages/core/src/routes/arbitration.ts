@@ -18,6 +18,10 @@ import { finalizePair } from "../judging/finalize";
 import { parseLevels, validateGrade } from "../judging/grading";
 import { jsonColumn } from "../judging/json";
 import { syncRoundStatus } from "../judging/round-status";
+import {
+  parseSymptomTagsConfig,
+  validateHumanSymptomTags,
+} from "../judging/symptom-tags";
 import { requireAuth, requireRole } from "../middleware/auth";
 import { tenantScope, type TenantAppEnv } from "../middleware/tenant";
 import { dbFor, services } from "../runtime/context";
@@ -41,6 +45,7 @@ async function loadPairContext(db: Db, pairId: string, tenantId: string) {
       projectId: projects.id,
       gradingConfig: projects.gradingConfig,
       qcConfig: projects.qcConfig,
+      symptomTagsConfig: projects.symptomTagsConfig,
     })
     .from(pairs)
     .innerJoin(evalRounds, eq(pairs.roundId, evalRounds.id))
@@ -235,7 +240,11 @@ app.post(
     } catch {
       body = null;
     }
-    const payload = (body ?? {}) as { grade?: unknown; reason?: unknown };
+    const payload = (body ?? {}) as {
+      grade?: unknown;
+      reason?: unknown;
+      symptom_tags?: unknown;
+    };
 
     const grade = validateGrade(payload.grade, parseLevels(ctx.gradingConfig));
     if (grade === null) {
@@ -247,6 +256,15 @@ app.post(
         : null;
     if (reason === null) {
       return c.json({ error: "reason_required" }, 400);
+    }
+
+    const tagResult = validateHumanSymptomTags(
+      parseSymptomTagsConfig(ctx.symptomTagsConfig),
+      payload.symptom_tags,
+      grade,
+    );
+    if (!tagResult.ok) {
+      return c.json({ error: tagResult.error }, 400);
     }
 
     const overruled = votes
@@ -280,6 +298,8 @@ app.post(
           source: "arbitration",
           grade,
           reason,
+          symptomTagsJson:
+            tagResult.tags.length > 0 ? JSON.stringify(tagResult.tags) : null,
           judgeId: userId,
         }),
       ]);

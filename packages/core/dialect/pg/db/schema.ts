@@ -42,6 +42,9 @@ type SearchSourceType = "generic" | "elasticsearch" | "solr";
 type LlmProvider = "openai_compatible" | "workers_ai";
 type LlmCalibrationRunStatus = "running" | "done";
 type LlmCalibrationItemStatus = "pending" | "done" | "failed";
+type GateMode = "fast_llm" | "hybrid_async";
+type GateStatus = "queued" | "running" | "completed" | "failed";
+type GateVerdict = "pass" | "fail" | "inconclusive";
 
 const ts = (name: string) =>
   timestamp(name, { withTimezone: true, precision: 0, mode: "date" })
@@ -86,6 +89,9 @@ export const projects = pgTable("projects", {
     .default('["title","category","image_url","price"]'),
   dispatchConfig: cText("dispatch_config").notNull().default("{}"),
   qcConfig: cText("qc_config").notNull().default("{}"),
+  symptomTagsConfig: cText("symptom_tags_config")
+    .notNull()
+    .default('{"enabled":false,"require_below_grade":null,"tags":[]}'),
   createdAt: createdAt(),
 });
 
@@ -282,10 +288,57 @@ export const projectWebhooks = pgTable(
     url: cText("url").notNull(),
     secret: cText("secret").notNull(),
     enabled: integer("enabled").notNull().default(1),
+    eventsJson: cText("events_json").notNull().default('["round.completed"]'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [index("project_webhooks_project_id_idx").on(t.projectId)],
+);
+
+export const gateRuns = pgTable(
+  "gate_runs",
+  {
+    id: cText("id").primaryKey(),
+    tenantId: cText("tenant_id").notNull(),
+    projectId: cText("project_id")
+      .notNull()
+      .references(() => projects.id),
+    idempotencyKey: cText("idempotency_key").notNull(),
+    requestFingerprint: cText("request_fingerprint").notNull().default(""),
+    mode: cEnumText<GateMode>("mode").notNull(),
+    status: cEnumText<GateStatus>("status").notNull().default("queued"),
+    verdict: cEnumText<GateVerdict>("verdict"),
+    sourceRefJson: cText("source_ref_json").notNull().default("{}"),
+    baselineRoundId: cText("baseline_round_id"),
+    candidateRoundId: cText("candidate_round_id"),
+    thresholdsJson: cText("thresholds_json").notNull().default("{}"),
+    metricsJson: cText("metrics_json"),
+    failedChecksJson: cText("failed_checks_json").notNull().default("[]"),
+    regressedQueriesJson: cText("regressed_queries_json")
+      .notNull()
+      .default("[]"),
+    callbackUrl: cText("callback_url"),
+    callbackStatus: cText("callback_status"),
+    errorCode: cText("error_code"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    completedAt: timestamp("completed_at", {
+      withTimezone: true,
+      precision: 0,
+      mode: "date",
+    }),
+  },
+  (t) => [
+    uniqueIndex("gate_runs_project_id_idempotency_key_unique").on(
+      t.projectId,
+      t.idempotencyKey,
+    ),
+    index("gate_runs_tenant_id_project_id_created_at_idx").on(
+      t.tenantId,
+      t.projectId,
+      t.createdAt,
+    ),
+  ],
 );
 
 // M8: append-only audit trail (§11). One row per auditable action; detail is

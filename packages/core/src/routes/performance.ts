@@ -16,6 +16,7 @@ import {
   computePerformance,
   type PerformanceReport,
 } from "../judging/performance";
+import { parseSymptomTagList } from "../judging/symptom-tags";
 import { requireAuth, requireRole } from "../middleware/auth";
 import { tenantScope, type TenantAppEnv } from "../middleware/tenant";
 import { dbFor } from "../runtime/context";
@@ -273,6 +274,7 @@ app.get(
         source: judgments.source,
         grade: judgments.grade,
         reason: judgments.reason,
+        symptomTagsJson: judgments.symptomTagsJson,
         roundId: pairs.roundId,
         roundName: evalRounds.name,
         queryId: queries.id,
@@ -309,6 +311,7 @@ app.get(
         source: r.source,
         grade: r.grade,
         reason: r.reason,
+        symptom_tags: parseSymptomTagList(r.symptomTagsJson),
         round_id: r.roundId,
         round_name: r.roundName,
         query_id: r.queryId,

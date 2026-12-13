@@ -87,6 +87,7 @@ export async function detectReuse(
       grade: goldLabels.grade,
       fingerprint: goldLabels.fingerprint,
       version: goldLabels.version,
+      symptomTagsJson: goldLabels.symptomTagsJson,
     })
     .from(goldLabels)
     .where(
@@ -100,6 +101,7 @@ export async function detectReuse(
     pairId: string;
     grade: number;
     version: number;
+    symptomTagsJson: string | null;
   }
   interface InvalidatedPair {
     pairId: string;
@@ -116,7 +118,12 @@ export async function detectReuse(
       continue;
     }
     if (gold.fingerprint !== null && gold.fingerprint === pair.snapshotFingerprint) {
-      toReuse.push({ pairId: pair.pairId, grade: gold.grade, version: gold.version });
+      toReuse.push({
+        pairId: pair.pairId,
+        grade: gold.grade,
+        version: gold.version,
+        symptomTagsJson: gold.symptomTagsJson,
+      });
     } else {
       toInvalidate.push({
         pairId: pair.pairId,
@@ -139,6 +146,7 @@ export async function detectReuse(
           pairId: r.pairId,
           grade: r.grade,
           reason: `复用自第 ${r.version} 版标签`,
+          symptomTagsJson: r.symptomTagsJson,
           at: dbNow(),
         }),
         tx

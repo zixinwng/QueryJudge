@@ -6,6 +6,7 @@ import { createSession } from "../src/auth/session";
 import { encryptCredential } from "../src/crypto/credentials";
 import {
   assignments,
+  auditLogs,
   evalRounds,
   goldLabels,
   judgments,
@@ -33,6 +34,7 @@ import {
   enqueueLlmJobs,
   type CascadeRouting,
 } from "../src/llm/enqueue";
+import { DEFAULT_PROMPT_TEMPLATE } from "../src/llm/prompt";
 import type { JobQueue, Services } from "../src/runtime/services";
 
 const BASE = "http://example.com";
@@ -2252,5 +2254,118 @@ describe("GET /api/rounds/:id/progress — llm stats", () => {
     });
     expect(res2.status).toBe(200);
     expect(((await res2.json()) as { llm: unknown }).llm).toBeNull();
+  });
+});
+
+describe("LLM symptom-tag injection and lenient parsing", () => {
+  const config = {
+    enabled: true,
+    require_below_grade: 2,
+    tags: [
+      { key: "category_mismatch", label: "类目不符" },
+      { key: "price_mismatch", label: "价格不符", description: "价格明显偏离" },
+    ],
+  };
+
+  function chatResponse(content: unknown): Response {
+    return new Response(
+      JSON.stringify({
+        choices: [{ message: { content: JSON.stringify(content) } }],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  }
+
+  async function runOne(
+    seed: Awaited<ReturnType<typeof seedPairJob>>,
+  ): Promise<LlmBatch["messages"][number]["body"]> {
+    const body = {
+      kind: "pair" as const,
+      round_id: seed.roundId,
+      pair_id: seed.pairId,
+      llm_config_id: seed.configId,
+      job_id: seed.jobId,
+    };
+    await handleLlmBatch(servicesFor(env), {
+      messages: [{ body, ack() {}, retry() {} }],
+    });
+    return body;
+  }
+
+  it("renders only the configured vocabulary and persists valid tags", async () => {
+    const seed = await seedPairJob({
+      config: { promptTemplate: DEFAULT_PROMPT_TEMPLATE },
+    });
+    await db
+      .update(projects)
+      .set({ symptomTagsConfig: JSON.stringify(config) })
+      .where(eq(projects.id, seed.projectId));
+    const calls: Array<{ body: unknown }> = [];
+    setLlmFetchImpl(async (_input, init) => {
+      calls.push({ body: init?.body });
+      return chatResponse({
+        grade: 2,
+        reason: "类目接近",
+        confidence: 0.9,
+        symptom_tags: ["category_mismatch", "made_up_key", "cost_mismatch"],
+      });
+    });
+
+    await runOne(seed);
+
+    const raw = String(calls[0].body);
+    expect(raw).toContain("category_mismatch");
+    expect(raw).toContain("price_mismatch");
+    expect(raw).not.toContain("off_topic");
+    expect(raw).toContain("symptom_tags");
+
+    const [judgment] = await db
+      .select()
+      .from(judgments)
+      .where(eq(judgments.pairId, seed.pairId));
+    expect(JSON.parse(judgment.symptomTagsJson ?? "[]")).toEqual([
+      "category_mismatch",
+    ]);
+
+    const audits = await db
+      .select()
+      .from(auditLogs)
+      .where(eq(auditLogs.action, "llm.symptom_tag_dropped"));
+    const mine = audits.find((row) => row.entityId === seed.pairId);
+    expect(mine).toBeDefined();
+    const detail = JSON.parse(mine?.detail ?? "{}") as { dropped: string[] };
+    expect(detail.dropped).toEqual(["made_up_key", "cost_mismatch"]);
+  });
+
+  it("keeps the legacy prompt and tolerates malformed tag output", async () => {
+    const seed = await seedPairJob({
+      config: { promptTemplate: DEFAULT_PROMPT_TEMPLATE },
+    });
+    const calls: Array<{ body: unknown }> = [];
+    setLlmFetchImpl(async (_input, init) => {
+      calls.push({ body: init?.body });
+      return chatResponse({
+        grade: 2,
+        reason: "legacy",
+        symptom_tags: "category_mismatch",
+      });
+    });
+
+    await runOne(seed);
+
+    const raw = String(calls[0].body);
+    expect(raw).not.toContain("category_mismatch");
+    expect(raw).not.toContain("可选症状标签");
+
+    const [judgment] = await db
+      .select()
+      .from(judgments)
+      .where(eq(judgments.pairId, seed.pairId));
+    expect(judgment.symptomTagsJson).toBeNull();
+    const audits = await db
+      .select()
+      .from(auditLogs)
+      .where(eq(auditLogs.action, "llm.symptom_tag_dropped"));
+    expect(audits.some((row) => row.entityId === seed.pairId)).toBe(true);
   });
 });

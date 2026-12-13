@@ -169,6 +169,7 @@ app.post(
       url: body.url,
       secret: await encryptCredential(key, plaintext),
       enabled: body.enabled === false ? 0 : 1,
+      eventsJson: JSON.stringify(["round.completed"]),
       createdAt: now,
       updatedAt: now,
     };

@@ -60,7 +60,13 @@ function extractJsonObject(content: string): string | null {
 export function parseAnnotateResponse(
   content: string,
   maxGrade: number,
-): { grade: number; reason: string; confidence: number | null } {
+): {
+  grade: number;
+  reason: string;
+  confidence: number | null;
+  /** Raw LLM value; vocabulary filtering happens in the consumer. */
+  symptomTags?: unknown;
+} {
   const candidate = extractJsonObject(content);
   if (candidate === null) {
     throw new LlmError(
@@ -108,7 +114,18 @@ export function parseAnnotateResponse(
     }
     confidence = record.confidence;
   }
-  return { grade, reason, confidence };
+  const result: {
+    grade: number;
+    reason: string;
+    confidence: number | null;
+    symptomTags?: unknown;
+  } = { grade, reason, confidence };
+  // Only expose the key when the model actually returned it, so legacy
+  // responses keep their historical exact shape.
+  if (Object.prototype.hasOwnProperty.call(record, "symptom_tags")) {
+    result.symptomTags = record.symptom_tags;
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -187,7 +204,12 @@ export async function annotateWithOpenAI(
   prompt: string,
   maxGrade: number,
   fetchImpl: typeof fetch = fetch,
-): Promise<{ grade: number; reason: string; confidence: number | null }> {
+): Promise<{
+  grade: number;
+  reason: string;
+  confidence: number | null;
+  symptomTags?: unknown;
+}> {
   const url = `${cfg.endpoint.replace(/\/+$/, "")}/chat/completions`;
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -272,7 +294,12 @@ export async function annotateWithWorkersAI(
   model: string,
   prompt: string,
   maxGrade: number,
-): Promise<{ grade: number; reason: string; confidence: number | null }> {
+): Promise<{
+  grade: number;
+  reason: string;
+  confidence: number | null;
+  symptomTags?: unknown;
+}> {
   if (ai === undefined) {
     throw new LlmError(
       "not_configured",

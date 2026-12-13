@@ -1,7 +1,7 @@
 import { SELF, applyD1Migrations, env, createDb } from "./helpers";
 import type { Database, Env } from "./helpers";
 import { and, eq } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, afterEach, describe, expect, it } from "vitest";
 import { createSession } from "../src/auth/session";
 import {
   assignments,
@@ -536,5 +536,133 @@ describe("POST /api/tasks/:assignmentId/submit — golden path", () => {
     // The reason the rater was required to type must not be discarded —
     // my/assignments re-emits it so probes stay indistinguishable.
     expect(rows[0].reason).toBe("边缘相关：类目相近但关键属性不符");
+  });
+});
+
+describe("POST /api/tasks/:assignmentId/submit — symptom tags", () => {
+  const config = {
+    enabled: true,
+    require_below_grade: 2,
+    tags: [
+      { key: "category_mismatch", label: "类目不符" },
+      { key: "price_mismatch", label: "价格不符" },
+    ],
+  };
+
+  async function setConfig(next: unknown): Promise<void> {
+    await db
+      .update(projects)
+      .set({ symptomTagsConfig: JSON.stringify(next) })
+      .where(eq(projects.id, projectId));
+  }
+
+  afterEach(async () => {
+    await setConfig({
+      enabled: false,
+      require_below_grade: null,
+      tags: [],
+    });
+  });
+
+  it("persists valid tags and exposes them in the rater history", async () => {
+    await setConfig(config);
+    const { pairId, assignmentA } = await makePair("p-tags-valid", true);
+
+    const res = await submit(cookieA, assignmentA, {
+      grade: 0,
+      reason: "类目完全不符",
+      symptom_tags: ["category_mismatch", "price_mismatch"],
+    });
+    expect(res.status).toBe(200);
+
+    const rows = await judgmentsFor(pairId);
+    expect(rows).toHaveLength(1);
+    expect(JSON.parse(rows[0].symptomTagsJson ?? "[]")).toEqual([
+      "category_mismatch",
+      "price_mismatch",
+    ]);
+
+    const history = await SELF.fetch(
+      `${BASE}/api/projects/${projectId}/my/assignments`,
+      { headers: { cookie: cookieA } },
+    );
+    expect(history.status).toBe(200);
+    const body = (await history.json()) as {
+      assignments: Array<{ assignment_id: string; symptom_tags: string[] }>;
+    };
+    const row = body.assignments.find((a) => a.assignment_id === assignmentA);
+    expect(row?.symptom_tags).toEqual([
+      "category_mismatch",
+      "price_mismatch",
+    ]);
+  });
+
+  it("rejects unknown keys with invalid_symptom_tag and writes nothing", async () => {
+    await setConfig(config);
+    const { pairId, assignmentA } = await makePair("p-tags-unknown", false);
+
+    const res = await submit(cookieA, assignmentA, {
+      grade: 0,
+      reason: "x",
+      symptom_tags: ["category_mismatch", "made_up_key"],
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_symptom_tag" });
+    expect(await judgmentsFor(pairId)).toHaveLength(0);
+    const [assignment] = await db
+      .select()
+      .from(assignments)
+      .where(eq(assignments.id, assignmentA));
+    expect(assignment.status).toBe("assigned");
+  });
+
+  it("requires tags below the configured grade threshold", async () => {
+    await setConfig(config);
+    const { pairId, assignmentA } = await makePair("p-tags-required", false);
+
+    const missing = await submit(cookieA, assignmentA, {
+      grade: 1,
+      reason: "低相关",
+    });
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toEqual({ error: "symptom_tag_required" });
+    expect(await judgmentsFor(pairId)).toHaveLength(0);
+
+    const ok = await submit(cookieA, assignmentA, {
+      grade: 1,
+      reason: "低相关",
+      symptom_tags: ["category_mismatch"],
+    });
+    expect(ok.status).toBe(200);
+  });
+
+  it("rejects tags when the project disables the taxonomy", async () => {
+    const { pairId, assignmentA } = await makePair("p-tags-disabled", false);
+    const res = await submit(cookieA, assignmentA, {
+      grade: 0,
+      reason: "x",
+      symptom_tags: ["category_mismatch"],
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "symptom_tags_disabled" });
+    expect(await judgmentsFor(pairId)).toHaveLength(0);
+  });
+
+  it("serializes historical null tags as an empty array", async () => {
+    const { pairId, assignmentA } = await makePair("p-tags-legacy", false);
+    await submit(cookieA, assignmentA, { grade: 1, reason: "legacy" });
+    const [row] = await judgmentsFor(pairId);
+    expect(row.symptomTagsJson).toBeNull();
+
+    const history = await SELF.fetch(
+      `${BASE}/api/projects/${projectId}/my/assignments`,
+      { headers: { cookie: cookieA } },
+    );
+    const body = (await history.json()) as {
+      assignments: Array<{ assignment_id: string; symptom_tags: string[] }>;
+    };
+    expect(
+      body.assignments.find((a) => a.assignment_id === assignmentA)?.symptom_tags,
+    ).toEqual([]);
   });
 });

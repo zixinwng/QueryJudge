@@ -18,6 +18,7 @@ import {
 } from "../src/db/schema";
 import { SELF, applyD1Migrations, createDb, env } from "./helpers";
 import type { Database, Env } from "./helpers";
+import { queryHash } from "../src/judging/fingerprint";
 
 const BASE = "http://example.com";
 
@@ -26,19 +27,23 @@ interface LowScoreBody {
   max_score: number;
   limit: number;
   total: number;
+  next_cursor: string | null;
   queries: Array<{
     query_id: string;
     query: string;
+    query_hash: string;
     avg_score: number;
     top_k_items: Array<{
       rank: number;
       product_id: string;
       title: string;
       grade: number | null;
+      symptom_tags: string[];
     }>;
     reasons: string[];
     zero_result: boolean;
     error_tags: string[];
+    symptom_tags: string[];
     daily_pv: number | null;
   }>;
 }
@@ -111,6 +116,7 @@ async function makePair(
   grades: number[],
   status: "pending" | "rating" | "finalized" = "finalized",
   reasons: Array<string | null> = [],
+  symptomTags: Array<string[] | null> = [],
 ): Promise<void> {
   const snapshotId = crypto.randomUUID();
   await db.insert(productSnapshots).values({
@@ -138,6 +144,9 @@ async function makePair(
       source: "human",
       grade,
       reason: reasons[index] ?? null,
+      symptomTagsJson: symptomTags[index]
+        ? JSON.stringify(symptomTags[index])
+        : null,
       // Deterministic per-pair ordering for the reason cap/order test.
       createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)),
     });
@@ -193,10 +202,16 @@ beforeAll(async () => {
   await makePair(roundId, lowQ1Id, "q1-p1", 1, [0, 0], "finalized", [
     "标题不相关",
     "标题不相关",
+  ], [
+    ["category_mismatch"],
+    ["category_mismatch", "price_mismatch"],
   ]);
   await makePair(roundId, lowQ1Id, "q1-p2", 2, [1, 1], "finalized", [
     "价格过高",
     "价格过高",
+  ], [
+    ["price_mismatch"],
+    null,
   ]);
   await makePair(roundId, lowQ1Id, "q1-p3", 3, [2, 2], "finalized", [
     "排序靠后",
@@ -353,11 +368,41 @@ describe("GET /rounds/:id/low-score-queries", () => {
     expect(q1?.query).toBe("iphone 15 pro max");
     expect(q1?.daily_pv).toBe(1200);
     expect(q1?.top_k_items).toEqual([
-      { rank: 1, product_id: "q1-p1", title: "Product q1-p1", grade: 0 },
-      { rank: 2, product_id: "q1-p2", title: "Product q1-p2", grade: 1 },
-      { rank: 3, product_id: "q1-p3", title: "Product q1-p3", grade: 2 },
-      { rank: 4, product_id: "q1-p4", title: "Product q1-p4", grade: 1 },
-      { rank: 5, product_id: "q1-p5", title: "Product q1-p5", grade: 1 },
+      {
+        rank: 1,
+        product_id: "q1-p1",
+        title: "Product q1-p1",
+        grade: 0,
+        symptom_tags: ["category_mismatch", "price_mismatch"],
+      },
+      {
+        rank: 2,
+        product_id: "q1-p2",
+        title: "Product q1-p2",
+        grade: 1,
+        symptom_tags: ["price_mismatch"],
+      },
+      {
+        rank: 3,
+        product_id: "q1-p3",
+        title: "Product q1-p3",
+        grade: 2,
+        symptom_tags: [],
+      },
+      {
+        rank: 4,
+        product_id: "q1-p4",
+        title: "Product q1-p4",
+        grade: 1,
+        symptom_tags: [],
+      },
+      {
+        rank: 5,
+        product_id: "q1-p5",
+        title: "Product q1-p5",
+        grade: 1,
+        symptom_tags: [],
+      },
     ]);
   });
 
@@ -410,6 +455,78 @@ describe("GET /rounds/:id/low-score-queries", () => {
       const body = (await res.json()) as { error: string };
       expect(body.error).toBe("invalid_params");
     }
+  });
+
+  it("exposes query_hash using the contract formula", async () => {
+    const res = await fetchLowScore(roundId, pmCookie, "?max_score=1");
+    const body = (await res.json()) as LowScoreBody;
+    const q1 = body.queries.find((q) => q.query_id === lowQ1Id);
+    expect(q1?.query_hash).toBe(queryHash("iphone 15 pro max"));
+    expect(q1?.query_hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("aggregates symptom tags per query and per top item", async () => {
+    const res = await fetchLowScore(roundId, pmCookie, "?max_score=1");
+    const body = (await res.json()) as LowScoreBody;
+    const q1 = body.queries.find((q) => q.query_id === lowQ1Id);
+    expect(q1?.symptom_tags).toEqual([
+      "category_mismatch",
+      "price_mismatch",
+    ]);
+    expect(q1?.top_k_items[0].symptom_tags).toEqual([
+      "category_mismatch",
+      "price_mismatch",
+    ]);
+
+    const zero = body.queries.find((q) => q.query_id === zeroQ4Id);
+    expect(zero?.symptom_tags).toEqual([]);
+    expect(zero?.top_k_items).toEqual([]);
+  });
+
+  it("filters by symptom_tag and reports the filtered total", async () => {
+    const res = await fetchLowScore(
+      roundId,
+      pmCookie,
+      "?max_score=2&symptom_tag=price_mismatch",
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as LowScoreBody;
+    expect(body.total).toBe(1);
+    expect(body.queries.map((q) => q.query_id)).toEqual([lowQ1Id]);
+
+    const none = await fetchLowScore(
+      roundId,
+      pmCookie,
+      "?symptom_tag=off_topic",
+    );
+    expect(((await none.json()) as LowScoreBody).total).toBe(0);
+  });
+
+  it("paginates stably with next_cursor until the final page", async () => {
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 10; page++) {
+      const query = `?max_score=1.5&limit=1${
+        cursor === null ? "" : `&cursor=${encodeURIComponent(cursor)}`
+      }`;
+      const res = await fetchLowScore(roundId, pmCookie, query);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as LowScoreBody;
+      expect(body.queries).toHaveLength(1);
+      seen.push(body.queries[0].query_id);
+      cursor = body.next_cursor;
+      if (cursor === null) break;
+    }
+    expect(seen).toEqual([zeroQ4Id, lowQ1Id, midQ3Id]);
+    expect(cursor).toBeNull();
+  });
+
+  it("rejects a malformed cursor", async () => {
+    const res = await fetchLowScore(roundId, pmCookie, "?cursor=not-a-cursor");
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe(
+      "invalid_params",
+    );
   });
 
   it("enforces tenant scope and management roles", async () => {

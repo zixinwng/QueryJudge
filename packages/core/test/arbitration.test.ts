@@ -1,7 +1,7 @@
 import { SELF, applyD1Migrations, env, createDb } from "./helpers";
 import type { Database, Env } from "./helpers";
 import { and, eq } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, afterEach, describe, expect, it } from "vitest";
 import { createSession } from "../src/auth/session";
 import {
   arbitrations,
@@ -770,5 +770,75 @@ describe("GET /api/rounds/:id/progress", () => {
       },
       fetch: null,
     });
+  });
+});
+
+describe("POST /api/arbitration/:pairId/submit — symptom tags", () => {
+  const config = {
+    enabled: true,
+    require_below_grade: 2,
+    tags: [
+      { key: "category_mismatch", label: "类目不符" },
+      { key: "price_mismatch", label: "价格不符" },
+    ],
+  };
+
+  async function setConfig(next: unknown): Promise<void> {
+    await db
+      .update(projects)
+      .set({ symptomTagsConfig: JSON.stringify(next) })
+      .where(eq(projects.id, projectId));
+  }
+
+  afterEach(async () => {
+    await setConfig({ enabled: false, require_below_grade: null, tags: [] });
+  });
+
+  it("persists valid tags on the arbitration judgment", async () => {
+    const { pairId } = await disputePair("p-arb-tags");
+    await setConfig(config);
+
+    const res = await arbitrate(cookies[arbId], pairId, {
+      grade: 0,
+      reason: "类目和价格都不符",
+      symptom_tags: ["category_mismatch", "price_mismatch"],
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ result: "arbitrated" });
+
+    const rows = await db
+      .select()
+      .from(judgments)
+      .where(and(eq(judgments.pairId, pairId), eq(judgments.source, "arbitration")));
+    expect(rows).toHaveLength(1);
+    expect(JSON.parse(rows[0].symptomTagsJson ?? "[]")).toEqual([
+      "category_mismatch",
+      "price_mismatch",
+    ]);
+  });
+
+  it("still requires a reason even with valid tags", async () => {
+    const { pairId } = await disputePair("p-arb-tags-reason");
+    await setConfig(config);
+
+    const res = await arbitrate(cookies[arbId], pairId, {
+      grade: 1,
+      symptom_tags: ["category_mismatch"],
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "reason_required" });
+  });
+
+  it("rejects unknown keys with invalid_symptom_tag", async () => {
+    const { pairId } = await disputePair("p-arb-tags-unknown");
+    await setConfig(config);
+
+    const res = await arbitrate(cookies[arbId], pairId, {
+      grade: 1,
+      reason: "理由",
+      symptom_tags: ["made_up_key"],
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_symptom_tag" });
   });
 });

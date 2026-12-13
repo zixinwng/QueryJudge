@@ -21,6 +21,7 @@ import { tenantScope, type TenantAppEnv } from "../middleware/tenant";
 import { parseQcConfig } from "../judging/breaker";
 import { parseLevels } from "../judging/grading";
 import { jsonColumn } from "../judging/json";
+import { parseSymptomTagList } from "../judging/symptom-tags";
 import {
   getQualification,
   hasDispatchMembership,
@@ -513,6 +514,7 @@ app.get(
         productTitle: productSnapshots.title,
         grade: judgments.grade,
         reason: judgments.reason,
+        symptomTagsJson: judgments.symptomTagsJson,
       })
       .from(assignments)
       .innerJoin(pairs, eq(assignments.pairId, pairs.id))
@@ -560,6 +562,7 @@ app.get(
         product_title: (await latestSnapshot(db, projectId, r.productId))?.title ?? null,
         grade: r.grade,
         reason: r.reason,
+        symptom_tags: [],
         assigned_at: r.assignedAt,
         submitted_at: r.submittedAt,
       })),
@@ -574,6 +577,7 @@ app.get(
         product_title: r.productTitle as string | null,
         grade: r.grade,
         reason: r.reason,
+        symptom_tags: parseSymptomTagList(r.symptomTagsJson),
         assigned_at: r.assignedAt,
         submitted_at: r.submittedAt,
       })),

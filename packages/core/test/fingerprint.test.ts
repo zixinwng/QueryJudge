@@ -35,6 +35,17 @@ describe("queryHash", () => {
   it("differs for different normalized texts", () => {
     expect(queryHash("耳机")).not.toBe(queryHash("蓝牙"));
   });
+
+  it("normalizes NFKC so unicode-equivalent queries hash identically", () => {
+    // CONTRACTS §1: sha256(lowercase(collapseWhitespace(trim(NFKC(raw)))))
+    // Full-width characters normalize to their ASCII equivalents.
+    expect(queryHash("ｉＰｈｏｎｅ１６")).toBe(queryHash("iphone16"));
+    // Full-width space (U+3000) is whitespace and collapses like any other run.
+    expect(queryHash("　iPhone　16　")).toBe(queryHash("iphone 16"));
+    // Combined vs. decomposed accents normalize to the same code points.
+    expect(queryHash("cafe\u0301")).toBe(queryHash("caf\u00e9"));
+    expect(queryHash("ｉＰｈｏｎｅ１６")).toMatch(/^[0-9a-f]{64}$/);
+  });
 });
 
 describe("productFingerprint", () => {

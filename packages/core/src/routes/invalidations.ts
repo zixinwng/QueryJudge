@@ -310,6 +310,7 @@ app.post(
               id: crypto.randomUUID(),
               pairId: p.id,
               reason: judgmentReason,
+              symptomTagsJson: null,
               at: dbNow(),
             }),
             tx

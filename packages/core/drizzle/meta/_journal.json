@@ -127,6 +127,13 @@
       "when": 1797088133555,
       "tag": "0017_tricky_red_ghost",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797141060409,
+      "tag": "0018_amazing_vulcan",
+      "breakpoints": true
     }
   ]
 }

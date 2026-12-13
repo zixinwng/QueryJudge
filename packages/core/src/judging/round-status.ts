@@ -1,6 +1,7 @@
 import { and, count, eq, inArray } from "drizzle-orm";
 import type { QueryDb } from "../db/database";
 import { assignments, evalRounds, pairs, projects } from "../db/schema";
+import { gateRunIdFromRoundConfig, maybeCompleteGateForRound } from "../gates/completion";
 import { parseRoundJudging } from "../llm/enqueue";
 import type { Services } from "../runtime/services";
 import { dispatchRoundCompletedWebhooks } from "../webhooks/dispatch";
@@ -66,6 +67,13 @@ export async function syncRoundStatus(
   roundId: string,
   dispatcher?: RoundCompletionDispatcher,
 ): Promise<void> {
+  const roundRows = await db
+    .select({ config: evalRounds.config })
+    .from(evalRounds)
+    .where(eq(evalRounds.id, roundId))
+    .limit(1);
+  const roundConfig = roundRows[0]?.config ?? "{}";
+
   const rows = await db
     .select({ status: pairs.status })
     .from(pairs)
@@ -82,7 +90,13 @@ export async function syncRoundStatus(
       .returning({ id: evalRounds.id });
     if (updated.length > 0) {
       await autoResampleCascade(db, roundId);
-      if (dispatcher) {
+      const gateRunId = gateRunIdFromRoundConfig(roundConfig);
+      if (gateRunId !== null) {
+        // Synthetic gate rounds emit only gate.completed, never
+        // round.completed. Completion enforces both sides being done and is
+        // idempotent under concurrent round finalization.
+        await maybeCompleteGateForRound(db, roundId, dispatcher);
+      } else if (dispatcher) {
         // Best-effort: the round is already persisted as done, and a delivery
         // failure must never turn the transition (or its request) into an
         // error. waitUntil keeps the task alive on Cloudflare; without an

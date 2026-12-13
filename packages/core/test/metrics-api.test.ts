@@ -1079,6 +1079,7 @@ describe("GET /api/rounds/:id/queries/:queryId/judgments", () => {
         reason: null,
         judge_name: "rita@example.com",
         created_at: "2026-11-25T01:00:00.000Z",
+        symptom_tags: [],
       },
       {
         source: "human",
@@ -1086,6 +1087,7 @@ describe("GET /api/rounds/:id/queries/:queryId/judgments", () => {
         reason: "matches intent",
         judge_name: "raj@example.com",
         created_at: "2026-11-25T02:00:00.000Z",
+        symptom_tags: [],
       },
       {
         source: "resample",
@@ -1093,6 +1095,7 @@ describe("GET /api/rounds/:id/queries/:queryId/judgments", () => {
         reason: "stale title",
         judge_name: "raj@example.com",
         created_at: "2026-11-25T03:00:00.000Z",
+        symptom_tags: [],
       },
     ]);
 
@@ -1121,6 +1124,7 @@ describe("GET /api/rounds/:id/queries/:queryId/judgments", () => {
         reason: null,
         judge_name: null,
         created_at: "2026-11-25T01:00:00.000Z",
+        symptom_tags: [],
       },
     ]);
     expect(p3?.product.attrs).toBeNull();

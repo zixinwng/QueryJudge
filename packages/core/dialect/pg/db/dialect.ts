@@ -17,7 +17,8 @@ export type UniqueTarget =
   | "users.email"
   | "assignments.pair_user"
   | "judgments.assignment"
-  | "arbitrations.pair";
+  | "arbitrations.pair"
+  | "gate_runs.idempotency";
 
 interface PgError extends Error {
   code?: string;
@@ -43,6 +44,7 @@ const PG_CONSTRAINT: Record<UniqueTarget, string> = {
   "assignments.pair_user": "assignments_pair_id_user_id_unique",
   "judgments.assignment": "judgments_assignment_id_resample_unique",
   "arbitrations.pair": "arbitrations_pair_id_active_unique",
+  "gate_runs.idempotency": "gate_runs_project_id_idempotency_key_unique",
 };
 
 /** True when `err` is the unique-constraint rejection for `target`. Postgres
@@ -194,6 +196,7 @@ export async function insertLlmVoteIfEligible(
     grade: number;
     reason: string;
     confidence: number | null;
+    symptomTagsJson: string | null;
     jobId: string;
     roundId: string;
     attempts: number;
@@ -201,8 +204,8 @@ export async function insertLlmVoteIfEligible(
   },
 ): Promise<void> {
   await db.runSql(sql`
-    INSERT INTO "judgments" (id, pair_id, assignment_id, source, grade, reason, confidence, judge_id, llm_config_id, created_at)
-    SELECT ${args.id}, ${args.pairId}, NULL, 'llm', ${args.grade}, ${args.reason}, ${args.confidence}, NULL, ${args.llmConfigId}, ${args.createdAt}
+    INSERT INTO "judgments" (id, pair_id, assignment_id, source, grade, reason, confidence, symptom_tags_json, judge_id, llm_config_id, created_at)
+    SELECT ${args.id}, ${args.pairId}, NULL, 'llm', ${args.grade}, ${args.reason}, ${args.confidence}, ${args.symptomTagsJson}, NULL, ${args.llmConfigId}, ${args.createdAt}
     FROM "pairs"
     WHERE id = ${args.pairId} AND status IN ('pending', 'rating')
       AND NOT EXISTS (
@@ -269,11 +272,18 @@ export async function insertCascadeJobIfEligible(
  *  so both statements observe the same pre-transition state. */
 export function buildInsertReuseJudgment(
   tx: DrizzleDb,
-  args: { id: string; pairId: string; grade: number; reason: string; at: Date },
+  args: {
+    id: string;
+    pairId: string;
+    grade: number;
+    reason: string;
+    symptomTagsJson: string | null;
+    at: Date;
+  },
 ): DatabaseBatch {
   return tx.insert(judgments).select(sql`
     SELECT ${args.id}, id, NULL, 'reused', ${args.grade},
-      ${args.reason}, NULL, NULL, NULL, ${args.at}
+      ${args.reason}, NULL, ${args.symptomTagsJson}, NULL, NULL, ${args.at}
     FROM "pairs"
     WHERE id = ${args.pairId} AND status = 'pending' AND skip_reuse_detection = 0
   `);
@@ -285,11 +295,17 @@ export function buildInsertReuseJudgment(
  *  unitOfWork batch. */
 export function buildInsertInvalidatedJudgment(
   tx: DrizzleDb,
-  args: { id: string; pairId: string; reason: string; at: Date },
+  args: {
+    id: string;
+    pairId: string;
+    reason: string;
+    symptomTagsJson: string | null;
+    at: Date;
+  },
 ): DatabaseBatch {
   return tx.insert(judgments).select(sql`
     SELECT ${args.id}, id, NULL, 'reused', prev_grade,
-      ${args.reason}, NULL, NULL, NULL, ${args.at}
+      ${args.reason}, NULL, ${args.symptomTagsJson}, NULL, NULL, ${args.at}
     FROM "pairs"
     WHERE id = ${args.pairId} AND status = 'invalidated' AND prev_grade IS NOT NULL
   `);

@@ -54,6 +54,9 @@ export const projects = sqliteTable("projects", {
     .default('["title","category","image_url","price"]'),
   dispatchConfig: text("dispatch_config").notNull().default("{}"),
   qcConfig: text("qc_config").notNull().default("{}"),
+  symptomTagsConfig: text("symptom_tags_config")
+    .notNull()
+    .default('{"enabled":false,"require_below_grade":null,"tags":[]}'),
   createdAt: createdAt(),
 });
 
@@ -252,10 +255,61 @@ export const projectWebhooks = sqliteTable(
     url: text("url").notNull(),
     secret: text("secret").notNull(),
     enabled: integer("enabled").notNull().default(1),
+    eventsJson: text("events_json").notNull().default('["round.completed"]'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [index("project_webhooks_project_id_idx").on(t.projectId)],
+);
+
+// Matrix-readiness: an offline regression gate owns two synthetic eval_rounds
+// (baseline/candidate) and a deterministic pass/fail/inconclusive verdict.
+// `request_fingerprint` is the canonical request hash used to distinguish an
+// idempotent replay from a conflicting payload (same project+key).
+export const gateRuns = sqliteTable(
+  "gate_runs",
+  {
+    id: text("id").primaryKey(),
+    tenantId: text("tenant_id").notNull(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id),
+    idempotencyKey: text("idempotency_key").notNull(),
+    requestFingerprint: text("request_fingerprint").notNull().default(""),
+    mode: text("mode", { enum: ["fast_llm", "hybrid_async"] }).notNull(),
+    status: text("status", {
+      enum: ["queued", "running", "completed", "failed"],
+    })
+      .notNull()
+      .default("queued"),
+    verdict: text("verdict", { enum: ["pass", "fail", "inconclusive"] }),
+    sourceRefJson: text("source_ref_json").notNull().default("{}"),
+    baselineRoundId: text("baseline_round_id"),
+    candidateRoundId: text("candidate_round_id"),
+    thresholdsJson: text("thresholds_json").notNull().default("{}"),
+    metricsJson: text("metrics_json"),
+    failedChecksJson: text("failed_checks_json").notNull().default("[]"),
+    regressedQueriesJson: text("regressed_queries_json")
+      .notNull()
+      .default("[]"),
+    callbackUrl: text("callback_url"),
+    callbackStatus: text("callback_status"),
+    errorCode: text("error_code"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    completedAt: integer("completed_at", { mode: "timestamp" }),
+  },
+  (t) => [
+    uniqueIndex("gate_runs_project_id_idempotency_key_unique").on(
+      t.projectId,
+      t.idempotencyKey,
+    ),
+    index("gate_runs_tenant_id_project_id_created_at_idx").on(
+      t.tenantId,
+      t.projectId,
+      t.createdAt,
+    ),
+  ],
 );
 
 // M8: append-only audit trail (§11). One row per auditable action; detail is

@@ -14,6 +14,8 @@ import {
 import { parseLevels } from "../judging/grading";
 import { jsonColumn } from "../judging/json";
 import { findLowScoreQueries } from "../judging/low-score";
+import { decodeLowScoreCursor } from "../judging/low-score";
+import { parseSymptomTagList } from "../judging/symptom-tags";
 import { diffRoundReports } from "../judging/round-diff";
 import {
   computeMetrics,
@@ -315,12 +317,24 @@ app.get(
     if (limit === null) {
       return invalidParams(c, "limit must be an integer between 1 and 200");
     }
+    const symptomTag = c.req.query("symptom_tag");
+    if (symptomTag !== undefined && symptomTag.trim() === "") {
+      return invalidParams(c, "symptom_tag must be a non-empty string");
+    }
+    const rawCursor = c.req.query("cursor");
+    const cursor =
+      rawCursor === undefined ? null : decodeLowScoreCursor(rawCursor);
+    if (rawCursor !== undefined && cursor === null) {
+      return invalidParams(c, "cursor is malformed");
+    }
 
     const levels = parseLevels(found.gradingConfig);
     const result = await findLowScoreQueries(db, found.round, {
       maxScore,
       limit,
       relevanceThreshold: Math.max(1, levels - 2),
+      symptomTag: symptomTag?.trim(),
+      cursor,
     });
 
     return c.json({
@@ -328,6 +342,7 @@ app.get(
       max_score: maxScore,
       limit,
       total: result.total,
+      next_cursor: result.nextCursor,
       queries: result.queries,
     });
   },
@@ -623,6 +638,7 @@ app.get(
             source: judgments.source,
             grade: judgments.grade,
             reason: judgments.reason,
+            symptomTagsJson: judgments.symptomTagsJson,
             judgeName: users.name,
             createdAt: judgments.createdAt,
           })
@@ -697,6 +713,7 @@ app.get(
             source: j.source,
             grade: j.grade,
             reason: j.reason,
+            symptom_tags: parseSymptomTagList(j.symptomTagsJson),
             judge_name: j.judgeName,
             created_at: j.createdAt,
           })),

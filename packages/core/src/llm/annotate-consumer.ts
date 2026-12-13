@@ -45,6 +45,7 @@
 // and credential/decryption failures are replaced with fixed strings.
 
 import { and, desc, eq } from "drizzle-orm";
+import { auditLog } from "../audit/log";
 import {
   CredentialError,
   decryptCredential,
@@ -68,6 +69,10 @@ import {
 import { parseLevels } from "../judging/grading";
 import { weightedCohensKappa } from "../judging/kappa";
 import { syncRoundStatus } from "../judging/round-status";
+import {
+  filterLlmSymptomTags,
+  parseSymptomTagsConfig,
+} from "../judging/symptom-tags";
 import { resolvePairVotes } from "../judging/votes";
 import type { Services } from "../runtime/services";
 import { computeEce, CONFIDENCE_GATE_MAX_ECE } from "./calibration-metrics";
@@ -90,6 +95,7 @@ interface PairAnnotationResult {
   grade: number;
   reason: string;
   confidence: number | null;
+  symptomTags?: unknown;
   cascade: {
     judging: RoundJudging;
     projectId: string;
@@ -209,7 +215,12 @@ async function callProvider(
   prompt: string,
   maxGrade: number,
   model = config.model,
-): Promise<{ grade: number; reason: string; confidence: number | null }> {
+): Promise<{
+  grade: number;
+  reason: string;
+  confidence: number | null;
+  symptomTags?: unknown;
+}> {
   // model/prompt come from the job/run snapshot. endpoint/api_key/provider
   // deliberately remain live: credentials are never copied into queued work.
   if (config.provider === "workers_ai") {
@@ -303,6 +314,7 @@ async function annotatePair(
         attrs: parseJsonColumn(ctx.snapshot.attrs),
       },
       levels,
+      symptomTags: parseSymptomTagsConfig(ctx.project.symptomTagsConfig),
     }),
   );
 
@@ -314,6 +326,27 @@ async function annotatePair(
     job.model ?? config.model,
   );
 
+  // Human/LLM asymmetry by contract: unknown or malformed tag output is
+  // dropped, never fatal, and the drop is audited on the project.
+  const tagFilter = filterLlmSymptomTags(
+    parseSymptomTagsConfig(ctx.project.symptomTagsConfig),
+    result.symptomTags,
+  );
+  if (tagFilter.malformed || tagFilter.dropped.length > 0) {
+    await auditLog(db, {
+      tenantId: ctx.project.tenantId,
+      projectId: ctx.project.id,
+      action: "llm.symptom_tag_dropped",
+      entity: "pair",
+      entityId: job.pairId,
+      detail: {
+        dropped: tagFilter.dropped,
+        malformed: tagFilter.malformed,
+        job_id: job.id,
+      },
+    });
+  }
+
   // Conditional vote insert (idempotent redelivery); the guard lives in the
   // dialect module.
   await insertLlmVoteIfEligible(db, {
@@ -323,6 +356,8 @@ async function annotatePair(
     grade: result.grade,
     reason: result.reason,
     confidence: result.confidence,
+    symptomTagsJson:
+      tagFilter.tags.length > 0 ? JSON.stringify(tagFilter.tags) : null,
     jobId: job.id,
     roundId: job.roundId,
     attempts: job.attempts,

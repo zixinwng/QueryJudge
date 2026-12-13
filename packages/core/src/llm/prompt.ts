@@ -4,6 +4,8 @@
 // placeholder convention as the search connector (exact match, unknown
 // placeholders left untouched) so template authors learn one syntax.
 
+import type { SymptomTagsConfig } from "../judging/symptom-tags";
+
 const PLACEHOLDER_RE = /\{\{([^{}]+)\}\}/g;
 
 /**
@@ -47,6 +49,7 @@ export function gradingDescription(levels: number): string {
 // contract — a single JSON object and nothing else — which
 // parseAnnotateResponse (./provider.ts) enforces. Variables:
 // {{query}} {{title}} {{category}} {{price}} {{attrs}} {{grading}} {{max_grade}}
+// {{symptom_tags}} {{symptom_tags_output}} (empty when tags are disabled).
 export const DEFAULT_PROMPT_TEMPLATE = `你是一名搜索相关性评估专家。请评估下列商品对该查询的相关程度。
 
 查询：{{query}}
@@ -56,8 +59,8 @@ export const DEFAULT_PROMPT_TEMPLATE = `你是一名搜索相关性评估专家�
 商品属性：{{attrs}}
 
 评分标准：{{grading}}
-
-请只输出一个 JSON 对象，不要输出任何其他内容：{"grade": <0 到 {{max_grade}} 之间的整数>, "reason": "<一句话理由>", "confidence": <0 到 1 之间的小数，表示你对该评分的把握>}`;
+{{symptom_tags}}
+请只输出一个 JSON 对象，不要输出任何其他内容：{"grade": <0 到 {{max_grade}} 之间的整数>, "reason": "<一句话理由>", "confidence": <0 到 1 之间的小数，表示你对该评分的把握>{{symptom_tags_output}}}`;
 
 /** Everything needed to render an annotation prompt for one query-product pair. */
 export interface AnnotateContext {
@@ -69,6 +72,21 @@ export interface AnnotateContext {
     attrs: unknown;
   };
   levels: number;
+  /** Project taxonomy; disabled/empty renders no tag instructions. */
+  symptomTags?: SymptomTagsConfig;
+}
+
+/** Renders the optional tag vocabulary block; "" when disabled or empty. */
+function symptomTagInstructions(
+  config: SymptomTagsConfig | undefined,
+): string {
+  if (!config?.enabled || config.tags.length === 0) return "";
+  const lines = config.tags.map((tag) =>
+    tag.description
+      ? `- ${tag.key}：${tag.label}（${tag.description}）`
+      : `- ${tag.key}：${tag.label}`,
+  );
+  return `可选症状标签（只能使用以下键，可多选；不适用则留空数组）：\n${lines.join("\n")}`;
 }
 
 /**
@@ -79,6 +97,8 @@ export interface AnnotateContext {
 export function buildAnnotateVars(
   ctx: AnnotateContext,
 ): Record<string, string> {
+  const tagsEnabled =
+    ctx.symptomTags?.enabled === true && ctx.symptomTags.tags.length > 0;
   return {
     query: ctx.query,
     title: ctx.product.title,
@@ -87,5 +107,9 @@ export function buildAnnotateVars(
     attrs: JSON.stringify(ctx.product.attrs ?? null),
     grading: gradingDescription(ctx.levels),
     max_grade: String(ctx.levels - 1),
+    symptom_tags: symptomTagInstructions(ctx.symptomTags),
+    symptom_tags_output: tagsEnabled
+      ? ', "symptom_tags": ["<可选标签键，可多选>"]'
+      : "",
   };
 }

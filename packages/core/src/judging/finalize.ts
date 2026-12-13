@@ -1,6 +1,7 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, asc, eq, isNotNull, ne } from "drizzle-orm";
 import type { Database } from "../db/database";
-import { evalRounds, goldLabels, pairs, productSnapshots } from "../db/schema";
+import { evalRounds, goldLabels, judgments, pairs, productSnapshots, projects } from "../db/schema";
+import { parseSymptomTagList, parseSymptomTagsConfig } from "./symptom-tags";
 
 /**
  * Finalizes a pair: marks it `finalized` and writes the verdict to
@@ -53,9 +54,11 @@ export async function finalizePair(
       snapshotId: pairs.snapshotId,
       status: pairs.status,
       projectId: evalRounds.projectId,
+      symptomTagsConfig: projects.symptomTagsConfig,
     })
     .from(pairs)
     .innerJoin(evalRounds, eq(pairs.roundId, evalRounds.id))
+    .innerJoin(projects, eq(evalRounds.projectId, projects.id))
     .where(eq(pairs.id, pairId));
   const pair = rows[0];
   if (!pair) throw new Error("pair not found");
@@ -138,6 +141,32 @@ export async function finalizePair(
     const now = new Date();
     const version = previous ? previous.version + 1 : 1;
 
+    // Aggregate the pair's finalized judgment tags in first-seen order,
+    // deduplicated and capped at the configured vocabulary (20 defensively).
+    const tagRows = await db
+      .select({ symptomTagsJson: judgments.symptomTagsJson })
+      .from(judgments)
+      .where(
+        and(
+          eq(judgments.pairId, pairId),
+          isNotNull(judgments.symptomTagsJson),
+        ),
+      )
+      .orderBy(asc(judgments.createdAt), asc(judgments.id));
+    const aggregatedTags: string[] = [];
+    const seenTags = new Set<string>();
+    for (const row of tagRows) {
+      for (const tag of parseSymptomTagList(row.symptomTagsJson)) {
+        if (seenTags.has(tag)) continue;
+        seenTags.add(tag);
+        aggregatedTags.push(tag);
+      }
+    }
+    const vocabularySize = parseSymptomTagsConfig(
+      pair.symptomTagsConfig,
+    ).tags.length;
+    const tagCap = vocabularySize > 0 ? vocabularySize : 20;
+
     const insertLabel = {
       id: goldLabelId,
       projectId: pair.projectId,
@@ -145,6 +174,10 @@ export async function finalizePair(
       productId: pair.productId,
       grade,
       fingerprint: snapshot.fingerprint,
+      symptomTagsJson:
+        aggregatedTags.length > 0
+          ? JSON.stringify(aggregatedTags.slice(0, tagCap))
+          : null,
       version,
       source,
       active: 1,

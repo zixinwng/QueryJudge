@@ -2,13 +2,16 @@ import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { QueryDb } from "../db/database";
 import {
   fetchJobs,
+  goldLabels,
   judgments,
   pairs,
   productSnapshots,
   queries,
   querySetMembers,
 } from "../db/schema";
+import { queryHash } from "./fingerprint";
 import { resolveRoundGrades } from "./metrics";
+import { parseSymptomTagList } from "./symptom-tags";
 
 /** Minimal round shape the low-score reader needs. */
 export interface LowScoreRound {
@@ -22,11 +25,13 @@ export interface LowScoreTopItem {
   product_id: string;
   title: string;
   grade: number | null;
+  symptom_tags: string[];
 }
 
 export interface LowScoreQuery {
   query_id: string;
   query: string;
+  query_hash: string;
   avg_score: number;
   top_k_items: LowScoreTopItem[];
   /** Deduplicated non-empty judgment reasons from finalized Top-K pairs,
@@ -35,7 +40,16 @@ export interface LowScoreQuery {
   /** True when the round has no pairs at all for this query. */
   zero_result: boolean;
   error_tags: string[];
+  /** Union of the finalized Top-K judgments' / active label's symptom tags. */
+  symptom_tags: string[];
   daily_pv: number | null;
+}
+
+/** Stable cursor over the `(avg_score, text, id)` sort tuple. */
+export interface LowScoreCursor {
+  avgScore: number;
+  text: string;
+  id: string;
 }
 
 export interface LowScoreOptions {
@@ -47,11 +61,67 @@ export interface LowScoreOptions {
   topK?: number;
   /** Grade at/above which a top item counts as relevant. */
   relevanceThreshold: number;
+  /** Optional symptom-tag filter (matches the query's aggregated tags). */
+  symptomTag?: string;
+  /** Decoded next-page cursor from {@link decodeLowScoreCursor}. */
+  cursor?: LowScoreCursor | null;
 }
 
 export interface LowScoreResult {
   total: number;
   queries: LowScoreQuery[];
+  nextCursor: string | null;
+}
+
+function toBase64Url(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64Url(value: string): string | null {
+  if (!/^[A-Za-z0-9_-]+$/.test(value)) return null;
+  try {
+    const padded = value.replace(/-/g, "+").replace(/_/g, "/");
+    const binary = atob(padded + "=".repeat((4 - (padded.length % 4)) % 4));
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+export function encodeLowScoreCursor(cursor: LowScoreCursor): string {
+  return toBase64Url(
+    JSON.stringify({
+      avgScore: cursor.avgScore,
+      text: cursor.text,
+      id: cursor.id,
+    }),
+  );
+}
+
+/** Decodes a base64url cursor; null when malformed or out of shape. */
+export function decodeLowScoreCursor(raw: string): LowScoreCursor | null {
+  const decoded = fromBase64Url(raw);
+  if (decoded === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(decoded);
+    if (parsed === null || typeof parsed !== "object") return null;
+    const value = parsed as Record<string, unknown>;
+    if (
+      typeof value.avgScore !== "number" ||
+      !Number.isFinite(value.avgScore) ||
+      typeof value.text !== "string" ||
+      typeof value.id !== "string"
+    ) {
+      return null;
+    }
+    return { avgScore: value.avgScore, text: value.text, id: value.id };
+  } catch {
+    return null;
+  }
 }
 
 // Pair-id IN-lists stay under D1's 100-bound-variable cap (same convention as
@@ -130,7 +200,7 @@ export async function findLowScoreQueries(
   for (const job of jobs) universe.add(job.queryId);
 
   if (universe.size === 0) {
-    return { total: 0, queries: [] };
+    return { total: 0, queries: [], nextCursor: null };
   }
 
   const metaRows = await chunked([...universe], (chunk) =>
@@ -151,7 +221,7 @@ export async function findLowScoreQueries(
     frequency: number | null;
     avgScore: number;
   }
-  const candidates: Candidate[] = [];
+  let candidates: Candidate[] = [];
   for (const queryId of universe) {
     const meta = metaById.get(queryId);
     if (!meta) continue;
@@ -176,97 +246,247 @@ export async function findLowScoreQueries(
       (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
 
-  const total = candidates.length;
-  const selected = options.limit > 0 ? candidates.slice(0, options.limit) : [];
-  const selectedIds = selected.map((candidate) => candidate.id);
+  const cursor = options.cursor ?? null;
   const topK = options.topK ?? 5;
 
-  const pairRows =
-    selectedIds.length === 0
-      ? []
-      : await chunked(selectedIds, (chunk) =>
-          db
-            .select({
-              queryId: pairs.queryId,
-              rank: pairs.rank,
-              productId: pairs.productId,
-              title: productSnapshots.title,
-              pairId: pairs.id,
-            })
-            .from(pairs)
-            .innerJoin(
-              productSnapshots,
-              eq(pairs.snapshotId, productSnapshots.id),
-            )
-            .where(
-              and(
-                eq(pairs.roundId, round.id),
-                inArray(pairs.queryId, chunk),
-              ),
-            )
-            .orderBy(asc(pairs.rank), asc(pairs.id)),
-        );
-
-  const itemsByQuery = new Map<string, LowScoreTopItem[]>();
-  // Finalized pair ids per query in rank order; reasons come only from these
-  // Top-K pairs (the same pairs that contribute a final grade).
-  const finalizedPairIdsByQuery = new Map<string, string[]>();
-  for (const row of pairRows) {
-    if (row.rank > topK) continue;
-    const item: LowScoreTopItem = {
-      rank: row.rank,
-      product_id: row.productId,
-      title: row.title,
-      grade: finalizedByPair.get(row.pairId) ?? null,
-    };
-    const list = itemsByQuery.get(row.queryId);
-    if (list) list.push(item);
-    else itemsByQuery.set(row.queryId, [item]);
-
-    if (finalizedByPair.has(row.pairId)) {
-      const pairIds = finalizedPairIdsByQuery.get(row.queryId);
-      if (pairIds) pairIds.push(row.pairId);
-      else finalizedPairIdsByQuery.set(row.queryId, [row.pairId]);
-    }
+  interface TopKInfo {
+    itemsByQuery: Map<string, LowScoreTopItem[]>;
+    finalizedPairIdsByQuery: Map<string, string[]>;
+    reasonsByPair: Map<string, string[]>;
+    tagsByPair: Map<string, string[]>;
+    labelTagsByPair: Map<string, string[]>;
+    pairByKey: Map<string, string>;
   }
 
-  const reasonPairIds = [...finalizedPairIdsByQuery.values()].flat();
-  const reasonRows =
-    reasonPairIds.length === 0
-      ? []
-      : await chunked(reasonPairIds, (chunk) =>
-          db
-            .select({
-              pairId: judgments.pairId,
-              reason: judgments.reason,
-              createdAt: judgments.createdAt,
-              id: judgments.id,
-            })
-            .from(judgments)
-            .where(
-              and(
-                inArray(judgments.pairId, chunk),
-                isNotNull(judgments.reason),
-              ),
-            )
-            .orderBy(asc(judgments.createdAt), asc(judgments.id)),
-        );
+  function dedupe(values: string[]): string[] {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const value of values) {
+      if (seen.has(value)) continue;
+      seen.add(value);
+      out.push(value);
+    }
+    return out;
+  }
 
-  const reasonsByPair = new Map<string, string[]>();
-  for (const row of reasonRows) {
-    const reason = row.reason?.trim();
-    if (!reason) continue;
-    const list = reasonsByPair.get(row.pairId);
-    if (list) list.push(reason);
-    else reasonsByPair.set(row.pairId, [reason]);
+  async function loadTopKInfo(queryIds: string[]): Promise<TopKInfo> {
+    const empty: TopKInfo = {
+      itemsByQuery: new Map(),
+      finalizedPairIdsByQuery: new Map(),
+      reasonsByPair: new Map(),
+      tagsByPair: new Map(),
+      labelTagsByPair: new Map(),
+      pairByKey: new Map(),
+    };
+    if (queryIds.length === 0) return empty;
+
+    const pairRows = await chunked(queryIds, (chunk) =>
+      db
+        .select({
+          queryId: pairs.queryId,
+          rank: pairs.rank,
+          productId: pairs.productId,
+          title: productSnapshots.title,
+          pairId: pairs.id,
+        })
+        .from(pairs)
+        .innerJoin(
+          productSnapshots,
+          eq(pairs.snapshotId, productSnapshots.id),
+        )
+        .where(
+          and(eq(pairs.roundId, round.id), inArray(pairs.queryId, chunk)),
+        )
+        .orderBy(asc(pairs.rank), asc(pairs.id)),
+    );
+
+    const itemsByQuery = empty.itemsByQuery;
+    const finalizedPairIdsByQuery = empty.finalizedPairIdsByQuery;
+    const productIdsByQuery = new Map<string, string[]>();
+    for (const row of pairRows) {
+      if (row.rank > topK) continue;
+      const item: LowScoreTopItem = {
+        rank: row.rank,
+        product_id: row.productId,
+        title: row.title,
+        grade: finalizedByPair.get(row.pairId) ?? null,
+        symptom_tags: [],
+      };
+      const list = itemsByQuery.get(row.queryId);
+      if (list) list.push(item);
+      else itemsByQuery.set(row.queryId, [item]);
+      empty.pairByKey.set(`${row.queryId}|${row.productId}`, row.pairId);
+      const products = productIdsByQuery.get(row.queryId);
+      if (products) products.push(row.productId);
+      else productIdsByQuery.set(row.queryId, [row.productId]);
+
+      if (finalizedByPair.has(row.pairId)) {
+        const pairIds = finalizedPairIdsByQuery.get(row.queryId);
+        if (pairIds) pairIds.push(row.pairId);
+        else finalizedPairIdsByQuery.set(row.queryId, [row.pairId]);
+      }
+    }
+
+    const reasonPairIds = [...finalizedPairIdsByQuery.values()].flat();
+    const reasonRows =
+      reasonPairIds.length === 0
+        ? []
+        : await chunked(reasonPairIds, (chunk) =>
+            db
+              .select({
+                pairId: judgments.pairId,
+                reason: judgments.reason,
+                createdAt: judgments.createdAt,
+                id: judgments.id,
+              })
+              .from(judgments)
+              .where(
+                and(
+                  inArray(judgments.pairId, chunk),
+                  isNotNull(judgments.reason),
+                ),
+              )
+              .orderBy(asc(judgments.createdAt), asc(judgments.id)),
+          );
+
+    // Re-query tags without the reason filter: a tag-only judgment must still
+    // contribute to the item's symptom tags.
+    const tagRows =
+      reasonPairIds.length === 0
+        ? []
+        : await chunked(reasonPairIds, (chunk) =>
+            db
+              .select({
+                pairId: judgments.pairId,
+                symptomTagsJson: judgments.symptomTagsJson,
+                createdAt: judgments.createdAt,
+                id: judgments.id,
+              })
+              .from(judgments)
+              .where(
+                and(
+                  inArray(judgments.pairId, chunk),
+                  isNotNull(judgments.symptomTagsJson),
+                ),
+              )
+              .orderBy(asc(judgments.createdAt), asc(judgments.id)),
+          );
+
+    const reasonsByPair = empty.reasonsByPair;
+    for (const row of reasonRows) {
+      const reason = row.reason?.trim();
+      if (!reason) continue;
+      const list = reasonsByPair.get(row.pairId);
+      if (list) list.push(reason);
+      else reasonsByPair.set(row.pairId, [reason]);
+    }
+
+    const tagsByPair = empty.tagsByPair;
+    for (const row of tagRows) {
+      const tags = parseSymptomTagList(row.symptomTagsJson);
+      if (tags.length === 0) continue;
+      const list = tagsByPair.get(row.pairId);
+      if (list) list.push(...tags);
+      else tagsByPair.set(row.pairId, [...tags]);
+    }
+
+    const queryIdsWithProducts = [...productIdsByQuery.keys()];
+    if (queryIdsWithProducts.length > 0) {
+      const labelRows = await chunked(queryIdsWithProducts, (chunk) =>
+        db
+          .select({
+            queryId: goldLabels.queryId,
+            productId: goldLabels.productId,
+            symptomTagsJson: goldLabels.symptomTagsJson,
+          })
+          .from(goldLabels)
+          .where(
+            and(
+              eq(goldLabels.projectId, round.projectId),
+              eq(goldLabels.active, 1),
+              inArray(goldLabels.queryId, chunk),
+            ),
+          ),
+      );
+      for (const row of labelRows) {
+        const tags = parseSymptomTagList(row.symptomTagsJson);
+        if (tags.length === 0) continue;
+        const key = `${row.queryId}|${row.productId}`;
+        empty.labelTagsByPair.set(key, tags);
+      }
+    }
+
+    return empty;
+  }
+
+  // The pair's final judgment tags are keyed by pair id; map them onto items
+  // after the pair rows are loaded.
+  const attachItemTags = (info: TopKInfo): void => {
+    for (const [queryId, items] of info.itemsByQuery) {
+      for (const item of items) {
+        const pairKey = `${queryId}|${item.product_id}`;
+        const pairId = info.pairByKey.get(pairKey);
+        const pairTags = pairId ? (info.tagsByPair.get(pairId) ?? []) : [];
+        item.symptom_tags = dedupe([
+          ...pairTags,
+          ...(info.labelTagsByPair.get(pairKey) ?? []),
+        ]);
+      }
+    }
+  };
+
+  let tagScopeIds: string[] = [];
+  if (options.symptomTag !== undefined) {
+    tagScopeIds = candidates.map((candidate) => candidate.id);
+  }
+  let info =
+    tagScopeIds.length > 0
+      ? await loadTopKInfo(tagScopeIds)
+      : null;
+  if (info !== null) {
+    attachItemTags(info);
+    candidates = candidates.filter((candidate) =>
+      (info!.itemsByQuery.get(candidate.id) ?? []).some((item) =>
+        item.symptom_tags.includes(options.symptomTag!),
+      ),
+    );
+  }
+
+  const total = candidates.length;
+  const afterCursor =
+    cursor === null
+      ? candidates
+      : candidates.filter((candidate) => {
+          if (candidate.avgScore !== cursor.avgScore) {
+            return candidate.avgScore > cursor.avgScore;
+          }
+          if (candidate.text !== cursor.text) {
+            return candidate.text > cursor.text;
+          }
+          return candidate.id > cursor.id;
+        });
+  const selected =
+    options.limit > 0 ? afterCursor.slice(0, options.limit) : [];
+  const nextCursor =
+    selected.length > 0 && afterCursor.length > selected.length
+      ? encodeLowScoreCursor({
+          avgScore: selected[selected.length - 1].avgScore,
+          text: selected[selected.length - 1].text,
+          id: selected[selected.length - 1].id,
+        })
+      : null;
+
+  if (info === null) {
+    info = await loadTopKInfo(selected.map((candidate) => candidate.id));
+    attachItemTags(info);
   }
 
   const result: LowScoreQuery[] = selected.map((candidate) => {
-    const topItems = itemsByQuery.get(candidate.id) ?? [];
+    const topItems = info!.itemsByQuery.get(candidate.id) ?? [];
     const reasons: string[] = [];
     const seenReasons = new Set<string>();
-    for (const pairId of finalizedPairIdsByQuery.get(candidate.id) ?? []) {
-      for (const reason of reasonsByPair.get(pairId) ?? []) {
+    for (const pairId of info!.finalizedPairIdsByQuery.get(candidate.id) ?? []) {
+      for (const reason of info!.reasonsByPair.get(pairId) ?? []) {
         if (seenReasons.has(reason)) continue;
         seenReasons.add(reason);
         reasons.push(reason);
@@ -287,17 +507,28 @@ export async function findLowScoreQueries(
       if (!hasRelevant) tags.push("no_relevant_top_k");
       tags.push("low_relevance");
     }
+    const symptomTags: string[] = [];
+    const seenTags = new Set<string>();
+    for (const item of topItems) {
+      for (const tag of item.symptom_tags) {
+        if (seenTags.has(tag)) continue;
+        seenTags.add(tag);
+        symptomTags.push(tag);
+      }
+    }
     return {
       query_id: candidate.id,
       query: candidate.text,
+      query_hash: queryHash(candidate.text),
       avg_score: candidate.avgScore,
       top_k_items: topItems,
       reasons,
       zero_result: zeroResult,
       error_tags: tags,
+      symptom_tags: symptomTags,
       daily_pv: candidate.frequency,
     };
   });
 
-  return { total, queries: result };
+  return { total, queries: result, nextCursor };
 }

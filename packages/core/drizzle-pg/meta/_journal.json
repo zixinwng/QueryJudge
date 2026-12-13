@@ -15,6 +15,13 @@
       "when": 1797088137044,
       "tag": "0001_skinny_carlie_cooper",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797141077471,
+      "tag": "0002_tense_firebird",
+      "breakpoints": true
     }
   ]
 }

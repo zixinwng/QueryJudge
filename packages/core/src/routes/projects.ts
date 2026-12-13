@@ -8,6 +8,12 @@ import { requireAuth, requireRole } from "../middleware/auth";
 import { demoGuard } from "../middleware/demo-guard";
 import { tenantScope, type TenantAppEnv } from "../middleware/tenant";
 import { dbFor } from "../runtime/context";
+import { parseLevels } from "../judging/grading";
+import {
+  DEFAULT_SYMPTOM_TAGS_CONFIG,
+  parseSymptomTagsConfig,
+  validateSymptomTagsConfig,
+} from "../judging/symptom-tags";
 
 type Project = typeof projects.$inferSelect;
 
@@ -22,6 +28,7 @@ const patchSchema = z
     fingerprintFields: z.array(z.string()).optional(),
     dispatchConfig: z.record(z.string(), z.unknown()).optional(),
     qcConfig: z.record(z.string(), z.unknown()).optional(),
+    symptomTagsConfig: z.unknown().optional(),
   })
   .strict();
 
@@ -33,6 +40,7 @@ function serialize(row: Project) {
     fingerprintFields: JSON.parse(row.fingerprintFields),
     dispatchConfig: JSON.parse(row.dispatchConfig),
     qcConfig: JSON.parse(row.qcConfig),
+    symptomTagsConfig: parseSymptomTagsConfig(row.symptomTagsConfig),
     createdAt: row.createdAt,
   };
 }
@@ -67,6 +75,7 @@ app.post(
       fingerprintFields: '["title","category","image_url","price"]',
       dispatchConfig: "{}",
       qcConfig: "{}",
+      symptomTagsConfig: JSON.stringify(DEFAULT_SYMPTOM_TAGS_CONFIG),
       createdAt: new Date(),
     };
     await db.insert(projects).values(row);
@@ -100,7 +109,7 @@ app.patch(
     const tenantId = c.get("tenantId");
 
     const existing = await db
-      .select({ id: projects.id })
+      .select({ id: projects.id, gradingConfig: projects.gradingConfig })
       .from(projects)
       .where(and(eq(projects.id, id), eq(projects.tenantId, tenantId)));
     if (existing.length === 0) {
@@ -117,6 +126,18 @@ app.patch(
     if (body.dispatchConfig !== undefined)
       patch.dispatchConfig = JSON.stringify(body.dispatchConfig);
     if (body.qcConfig !== undefined) patch.qcConfig = JSON.stringify(body.qcConfig);
+    if (body.symptomTagsConfig !== undefined) {
+      const levels = parseLevels(
+        body.gradingConfig === undefined
+          ? existing[0].gradingConfig
+          : JSON.stringify(body.gradingConfig),
+      );
+      const validated = validateSymptomTagsConfig(body.symptomTagsConfig, levels);
+      if (!validated.ok) {
+        return c.json({ error: validated.error, detail: validated.detail }, 400);
+      }
+      patch.symptomTagsConfig = JSON.stringify(validated.config);
+    }
 
     await db.update(projects).set(patch).where(eq(projects.id, id));
 

@@ -100,6 +100,8 @@ describe("DEFAULT_PROMPT_TEMPLATE + buildAnnotateVars", () => {
       attrs: '{"color":"黑"}',
       grading: "0=无关, 1=边缘相关, 2=相关, 3=完全相关",
       max_grade: "3",
+      symptom_tags: "",
+      symptom_tags_output: "",
     });
     const rendered = renderPrompt(DEFAULT_PROMPT_TEMPLATE, vars);
     expect(rendered).not.toMatch(/\{\{[^{}]+\}\}/);
