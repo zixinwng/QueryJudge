@@ -141,9 +141,9 @@ describe("golden bank page", () => {
       expect(el.querySelector(".empty-state")).not.toBeNull();
     });
 
-    expect(el.querySelector(".page-header__title")?.textContent).toContain("标准题库");
-    expect(el.querySelector(".page-header__subtitle")?.textContent).toContain("人工维护的标准答案题");
-    expect(el.querySelector(".page-header__actions")?.textContent).toContain("去校准");
+    expect(el.querySelector(".sl-page-header__title")?.textContent).toContain("标准题库");
+    expect(el.querySelector(".sl-page-header__subtitle")?.textContent).toContain("人工维护的标准答案题");
+    expect(el.querySelector(".sl-page-header__actions")?.textContent).toContain("去校准");
     expect(el.querySelector(".empty-state")?.textContent).toContain("暂无标准题");
     expect(el.querySelector(".empty-state")?.textContent).toContain("从查询中挑选标准答案题");
     expect(el.querySelector(".filter-bar")?.textContent).toContain("共 0 道标准题");
@@ -222,7 +222,7 @@ describe("golden bank page", () => {
       expect(el.querySelector(".empty-state")).not.toBeNull();
     });
 
-    el.querySelector<HTMLButtonElement>(".page-header__actions .app-button--primary")!.click();
+    el.querySelector<HTMLButtonElement>(".sl-page-header__actions .app-button--primary")!.click();
     await vi.waitFor(() => expect(document.querySelector(".app-dialog .app-form")).not.toBeNull());
 
     // Regression guard: AppFormItem must not coerce an omitted `required`
@@ -333,11 +333,11 @@ describe("search sources page", () => {
       expect(el.querySelector(".empty-state")).not.toBeNull();
     });
 
-    expect(el.querySelector(".page-header__title")?.textContent).toContain("搜索源");
-    expect(el.querySelector(".page-header__subtitle")?.textContent).toContain("配置召回搜索 API");
+    expect(el.querySelector(".sl-page-header__title")?.textContent).toContain("搜索源");
+    expect(el.querySelector(".sl-page-header__subtitle")?.textContent).toContain("配置召回搜索 API");
     expect(el.querySelector(".filter-bar")?.textContent).toContain("共 0 个搜索源");
 
-    el.querySelector<HTMLButtonElement>(".page-header__actions .app-button--primary")!.click();
+    el.querySelector<HTMLButtonElement>(".sl-page-header__actions .app-button--primary")!.click();
     await vi.waitFor(() => expect(document.querySelector(".app-dialog .app-form")).not.toBeNull());
 
     await openSelect(

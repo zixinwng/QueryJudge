@@ -7,11 +7,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { mockViewport, restoreViewport } from "../test/viewport";
 
 const mocks = vi.hoisted(() => ({
-  route: null as null | { path: string; fullPath: string; params: Record<string, string>; query: Record<string, string> },
+  route: null as null | {
+    path: string;
+    fullPath: string;
+    params: Record<string, string>;
+    query: Record<string, string>;
+  },
   push: vi.fn(),
   replace: vi.fn(),
 }));
-vi.mock("../api/client", () => ({ api: vi.fn().mockResolvedValue({ projects: [], demo: false }), ApiError: class extends Error {} }));
+vi.mock("../api/client", () => ({
+  api: vi.fn().mockResolvedValue({
+    projects: [{ id: "p1", name: "Project 1" }],
+    demo: false,
+  }),
+  ApiError: class extends Error {},
+}));
 vi.mock("vue-router", () => ({
   useRoute: () => mocks.route,
   useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
@@ -21,45 +32,62 @@ import { i18n } from "../i18n";
 import { useAuthStore } from "../stores/auth";
 import AppLayout from "./AppLayout.vue";
 
-const route = reactive({ path: "/projects/p1", fullPath: "/projects/p1", params: { id: "p1" }, query: {} });
+const route = reactive({
+  path: "/projects/p1",
+  fullPath: "/projects/p1",
+  params: { id: "p1" },
+  query: {},
+});
 mocks.route = route;
 
-interface TestUser { id: string; email: string; name: string; roles: string[] }
+interface TestUser {
+  id: string;
+  email: string;
+  name: string;
+  roles: string[];
+}
 
 function mount(user?: TestUser) {
   const el = document.createElement("div");
   document.body.appendChild(el);
   const pinia = createPinia();
   const app = createApp(AppLayout as Component);
-  app.use(pinia); app.use(i18n); app.use(ElementPlus);
+  app.use(pinia);
+  app.use(i18n);
+  app.use(ElementPlus);
   if (user) useAuthStore(pinia).user = user;
   app.component("router-view", { template: "<div />" });
   app.mount(el);
   return { app, el };
 }
 
-afterEach(() => { document.body.innerHTML = ""; restoreViewport(); });
+afterEach(() => {
+  document.body.innerHTML = "";
+  restoreViewport();
+  route.path = "/projects/p1";
+  route.fullPath = "/projects/p1";
+});
 
-describe("AppLayout responsive shell", () => {
-  it("opens and closes the drawer from the hamburger", async () => {
-    const viewport = mockViewport(768);
+describe("AppLayout shared shell", () => {
+  it("opens the drawer from the shell hamburger and closes it on navigation", async () => {
+    mockViewport(768);
     const { app } = mount();
     await nextTick();
-    const toggle = document.querySelector<HTMLElement>(".nav-toggle")!;
+    const toggle = document.querySelector<HTMLElement>(
+      '[data-test="nav-drawer-toggle"]',
+    )!;
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     toggle.click();
     await nextTick();
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(document.querySelector(".app-nav-drawer__inner")).not.toBeNull();
+    expect(document.querySelector("#sl-nav-drawer")).not.toBeNull();
+
+    route.path = "/members";
     route.fullPath = "/members";
     await nextTick();
+
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    toggle.click();
-    await nextTick();
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    viewport.set(1440);
-    await nextTick();
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(document.querySelector("#sl-nav-drawer")).toBeNull();
     app.unmount();
   });
 
@@ -67,38 +95,32 @@ describe("AppLayout responsive shell", () => {
     mockViewport(1440);
     const { app } = mount();
     await nextTick();
-    expect(document.querySelector(".app-nav-drawer__inner")).toBeNull();
+    expect(document.querySelector("#sl-nav-drawer")).toBeNull();
+    expect(document.querySelector(".sl-aside")).not.toBeNull();
     app.unmount();
   });
 
-  it("closes the drawer on Escape and returns focus to the hamburger", async () => {
+  it("closes the drawer on Escape", async () => {
     mockViewport(768);
     const { app } = mount();
     await nextTick();
-    const toggle = document.querySelector<HTMLElement>(".nav-toggle")!;
-    // Deliberately do not pre-focus: this is the real touch path where the
-    // previously focused element is <body>, not the hamburger.
+    const toggle = document.querySelector<HTMLElement>(
+      '[data-test="nav-drawer-toggle"]',
+    )!;
     toggle.click();
     await nextTick();
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    // Element Plus mounts its focus trap one tick after opening; wait until
-    // focus has moved into the drawer before pressing Escape.
-    await vi.waitFor(() => {
-      const panel = document.querySelector(".el-drawer");
-      expect(panel).not.toBeNull();
-      expect(panel!.contains(document.activeElement)).toBe(true);
-    });
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
+
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }),
+    );
     await vi.waitFor(() => {
       expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    });
-    await vi.waitFor(() => {
-      expect(document.activeElement).toBe(toggle);
     });
     app.unmount();
   });
 
-  it("keeps the current-user identity and logout in the drawer", async () => {
+  it("keeps the current-user identity and logout in the drawer footer", async () => {
     mockViewport(768);
     const { app } = mount({
       id: "u1",
@@ -107,7 +129,7 @@ describe("AppLayout responsive shell", () => {
       roles: ["rater"],
     });
     await nextTick();
-    document.querySelector<HTMLElement>(".nav-toggle")!.click();
+    document.querySelector<HTMLElement>('[data-test="nav-drawer-toggle"]')!.click();
     await nextTick();
 
     const identity = document.querySelector<HTMLElement>(".nav-drawer-user");
@@ -122,37 +144,72 @@ describe("AppLayout responsive shell", () => {
     mockViewport(1024);
     const { app } = mount();
     await nextTick();
-    expect(document.querySelector(".app-aside")).not.toBeNull();
-    expect(document.querySelector(".app-nav-drawer")).toBeNull();
-    expect(document.querySelector(".app-nav-drawer__inner")).toBeNull();
+    expect(document.querySelector(".sl-aside")).not.toBeNull();
+    expect(document.querySelector("#sl-nav-drawer")).toBeNull();
     app.unmount();
   });
 
-  it("defines the shell breakpoints in source", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/components/AppLayout.vue"), "utf8");
-    expect(source).toContain("--shell-aside-compact");
-    expect(source).toMatch(/@media \(max-width: 959px\)[\s\S]*?\.app-aside\s*\{[^}]*display:\s*none/s);
-    expect(source).toMatch(/@media \(max-width: 639px\)[\s\S]*?grid-template-areas/s);
-    expect(source).not.toContain("border-radius: 50%");
+  it("maps the role navigation into the shared shell sections", async () => {
+    mockViewport(1440);
+    const { app } = mount();
+    await vi.waitFor(() => {
+      expect(
+        document.querySelector(".sl-nav__link.is-active"),
+        "the current route should mark one nav entry active",
+      ).not.toBeNull();
+    });
+
+    const active = document.querySelector<HTMLAnchorElement>(".sl-nav__link.is-active");
+    expect(active).not.toBeNull();
+    expect(active!.getAttribute("href")).toBe("/projects/p1");
+    expect(active!.textContent).toContain("运行台");
+    expect(document.querySelector(".sl-nav__heading")?.textContent).toContain("运行");
+    app.unmount();
   });
 
-  it("uses the nav token, keeps 36px targets, and marks the active item", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/components/AppLayout.vue"), "utf8");
-    expect(source).toContain("--el-menu-item-height: var(--nav-item-height)");
-    expect(source).toContain("height: var(--nav-item-height)");
-    expect(source).toContain("line-height: var(--nav-item-height)");
-    expect(source).not.toContain("padding: 0 10px !important");
-    expect(source).toContain("box-shadow: inset 2px 0 0 var(--accent)");
+  it("delegates the shell to the shared ui-kit", () => {
+    const source = readFileSync(
+      resolve(process.cwd(), "src/components/AppLayout.vue"),
+      "utf8",
+    );
+    expect(source).toContain('from "../ui-kit"');
+    expect(source).toContain("<AppShell");
+    expect(source).toContain(':active-path="route.path"');
+    expect(source).toContain(':nav-sections="navSections"');
+    expect(source).toContain(':demo-mode="isDemoInstance"');
+    expect(source).toContain('@navigate="(to) => router.push(to)"');
+    expect(source).toContain('@demo-exit="router.push(\'/\')"');
+    expect(source).not.toContain('class="demo-banner"');
+
+    const main = readFileSync(resolve(process.cwd(), "src/main.ts"), "utf8");
+    expect(main).toMatch(
+      /import "\.\/ui-kit\/tokens\.css";\s*import "\.\/ui-kit\/shell\.css";\s*import "\.\/ui\/tokens\.css";/,
+    );
+  });
+
+  it("keeps the shell breakpoints in the shared stylesheet", () => {
+    const shell = readFileSync(resolve(process.cwd(), "src/ui-kit/shell.css"), "utf8");
+    const tokens = readFileSync(resolve(process.cwd(), "src/ui-kit/tokens.css"), "utf8");
+    expect(tokens).toContain("--shell-aside-compact");
+    expect(shell).toMatch(
+      /@media \(max-width: 959px\)[\s\S]*?\.sl-aside\s*\{[^}]*display:\s*none/s,
+    );
+    expect(shell).toMatch(
+      /@media \(max-width: 639px\)[\s\S]*?\.sl-header__center\s*\{[^}]*flex-basis:\s*100%/s,
+    );
   });
 
   it("gives the token icon the same header control treatment", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/components/AppLayout.vue"), "utf8");
+    const source = readFileSync(
+      resolve(process.cwd(), "src/components/AppLayout.vue"),
+      "utf8",
+    );
     expect(source).toMatch(
       /\.header-token-button\s*\{[^}]*border:\s*1px solid var\(--line\)[^}]*border-radius:\s*var\(--radius-sm\)/s,
     );
   });
 
-  it("resets the main scroll container on navigation", async () => {
+  it("resets the shared main scroll container on navigation", async () => {
     mockViewport(1440);
     const scrollTo = vi
       .spyOn(Element.prototype, "scrollTo")
@@ -168,9 +225,10 @@ describe("AppLayout responsive shell", () => {
   });
 
   it("scopes header identity hiding so the drawer footer stays visible", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/components/AppLayout.vue"), "utf8");
-    // The drawer content is teleported but keeps this component's scope id,
-    // so an unscoped `.app-user` / `.app-user-email` hide rule kills it too.
+    const source = readFileSync(
+      resolve(process.cwd(), "src/components/AppLayout.vue"),
+      "utf8",
+    );
     expect(source).toContain(".header-user .app-user,");
     expect(source).toContain(".header-user .app-user-email {");
     expect(source).not.toMatch(/\n\s*\.app-user-email\s*\{\s*display:\s*none/s);

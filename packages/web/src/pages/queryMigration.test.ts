@@ -113,8 +113,8 @@ describe("query library and query sets dark shell", () => {
     const el = await mountPage(QueriesPage);
 
     await vi.waitFor(() => expect(el.querySelector(".filter-bar")).not.toBeNull());
-    expect(el.querySelector(".page-header__title")?.textContent).toContain("查询库");
-    expect(el.querySelector(".page-header__actions")?.textContent).toContain("导入查询");
+    expect(el.querySelector(".sl-page-header__title")?.textContent).toContain("查询库");
+    expect(el.querySelector(".sl-page-header__actions")?.textContent).toContain("导入查询");
     expect(el.querySelector(".filter-bar__actions")).toBeNull();
     expect(el.querySelector(".empty-state")?.textContent).toContain("暂无查询");
   });
@@ -124,7 +124,7 @@ describe("query library and query sets dark shell", () => {
     const el = await mountPage(QueriesPage, {}, ["rater"]);
 
     await vi.waitFor(() => expect(el.querySelector(".filter-bar")).not.toBeNull());
-    expect(el.querySelector(".page-header__actions")?.textContent).not.toContain("导入查询");
+    expect(el.querySelector(".sl-page-header__actions")?.textContent).not.toContain("导入查询");
   });
 
   it("searches the query library through the API", async () => {
@@ -180,8 +180,8 @@ describe("query library and query sets dark shell", () => {
     const el = await mountPage(QuerySetsPage);
 
     await vi.waitFor(() => expect(el.querySelector(".filter-bar")).not.toBeNull());
-    expect(el.querySelector(".page-header__title")?.textContent).toContain("查询集");
-    expect(el.querySelector(".page-header__actions")?.textContent).toContain("抽样建集");
+    expect(el.querySelector(".sl-page-header__title")?.textContent).toContain("查询集");
+    expect(el.querySelector(".sl-page-header__actions")?.textContent).toContain("抽样建集");
     expect(el.querySelector(".filter-bar__actions")).toBeNull();
     expect(el.querySelector(".empty-state")?.textContent).toContain("暂无查询集");
   });

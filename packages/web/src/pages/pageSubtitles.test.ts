@@ -84,19 +84,19 @@ describe("page subtitles render below their titles", () => {
   it.each(pages)("%s: title and subtitle share a block wrapper", async (_name, page) => {
     mockApi();
     const el = await mountPage(page);
-    const title = el.querySelector("h1.page-title, h1.page-header__title");
-    const subtitle = el.querySelector("p.page-subtitle, p.page-header__subtitle");
+    const title = el.querySelector("h1.page-title, h1.sl-page-header__title");
+    const subtitle = el.querySelector("p.page-subtitle, p.sl-page-header__subtitle");
     expect(title).not.toBeNull();
     expect(subtitle).not.toBeNull();
 
-    if (title!.classList.contains("page-header__title")) {
-      // Migrated PageHeader: title sits in the heading row, subtitle is a
+    if (title!.classList.contains("sl-page-header__title")) {
+      // Shared PageHeader: title sits in the heading row, subtitle is a
       // sibling block below it inside the page-header main column.
-      const main = title!.closest(".page-header__main");
+      const main = title!.closest(".sl-page-header__main");
       expect(main).not.toBeNull();
       expect(subtitle!.parentElement).toBe(main);
       expect(main!.contains(title)).toBe(true);
-      expect(el.querySelector(".page-header > p.page-header__subtitle")).toBeNull();
+      expect(el.querySelector(".sl-page-header > p.sl-page-header__subtitle")).toBeNull();
       return;
     }
 
@@ -112,7 +112,7 @@ describe("page subtitles render below their titles", () => {
     mockApi();
     const el = await mountPage(RoundsPage);
 
-    await vi.waitFor(() => expect(el.querySelector(".page-header__actions")).not.toBeNull());
-    expect(el.querySelector(".page-header__actions")?.textContent).toContain("新建评测轮次");
+    await vi.waitFor(() => expect(el.querySelector(".sl-page-header__actions")).not.toBeNull());
+    expect(el.querySelector(".sl-page-header__actions")?.textContent).toContain("新建评测轮次");
   });
 });

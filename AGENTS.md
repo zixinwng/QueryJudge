@@ -12,6 +12,7 @@
   - `packages/worker`：Cloudflare Workers + D1 + Queue 宿主
   - `packages/server`：Node.js + SQLite / PostgreSQL 宿主
   - `packages/web`：Vue 3 评估工作台；标注/仲裁台支持低于阈值的业务现象标签胶囊，轮次报表含低分现象分布与 JSON/CSV 导出、版本对比含 Diff 导出
+  - `packages/web/src/ui-kit/`：由 `../_shared/ui-kit/` 单向同步的共享 UI 基座（tokens/shell/AppShell/DemoStatusChip/展示原语），同步校验命令（SearchLab 工作区布局下）：`node ../_shared/sync-ui-kit.mjs --check --target "$(pwd)"`
   - `packages/web/src/pages/ProjectSettingsPage.vue`（`/settings/projects/:id`）：项目评分等级、指纹、质检比例、派发 JSON 与现象标签模板配置；`WebhooksPage.vue`（`/projects/:id/webhooks`）与 `GatesPage.vue` / `GateDetailPage.vue`（`/projects/:id/gates[/:gateId]`）分别承接 Webhook 运维与门禁审阅（审批备注独立于算法 verdict）
   - `packages/api-client` / `packages/cli` / `packages/mcp` / `packages/e2e-mcp`：客户端、CLI（`qj gate run|status`、退出码 0/1/2）、MCP 服务（`create_regression_gate` / `get_regression_gate`）与端到端测试
   - `scripts/e2e-mcp.mjs`：真实 wrangler + stdio MCP + CLI 的端到端冒烟脚本
@@ -51,6 +52,7 @@
 ## 5. 执行纪律与文档自维护
 - **隔离分支与现场保护**：在独立特性分支或 Git Worktree 中执行变更；严禁直接修改主分支或跨出本仓库目录修改外部文件；任务失败或验证未通过时，严禁执行 `git reset --hard` 销毁现场。
 - **自维护项目地图**：若本次修改新增或变更了核心目录、技术栈、常用构建/测试命令或职责边界，**必须顺手更新本文件顶部「项目概览与技术栈」**，保持文档与代码一致。
+- **共享 UI 只读（ui-kit）**：`packages/web/src/ui-kit/` 由 `../_shared/ui-kit/` 同步生成（文件头含 `GENERATED FROM _shared/ui-kit`），**严禁在本子项目内直接编辑**；公共外壳、Token 与展示原语只能在 `_shared/ui-kit/` 修改后运行同步脚本，并以 `--check` 零漂移作为验收门禁。业务侧只保留品牌主题覆盖与页面插槽/逻辑。
 - **精简结构化回执**：任务结束时，请按以下精简格式汇报：
   - **改动摘要**：列出关键变更点与涉及模块（1-5 条）。
   - **验证结果**：列出实际运行的测试/构建/边界检查命令及通过情况。

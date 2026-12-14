@@ -7,6 +7,8 @@ import "@fontsource/ibm-plex-mono/600.css";
 import ElementPlus from "element-plus";
 import "element-plus/dist/index.css";
 import "element-plus/theme-chalk/dark/css-vars.css";
+import "./ui-kit/tokens.css";
+import "./ui-kit/shell.css";
 import "./ui/tokens.css";
 import "./ui/layout.css";
 import "./ui/theme.css";

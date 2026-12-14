@@ -195,7 +195,7 @@ describe("StatusBadge", () => {
 
     const badge = el.querySelector(".status-badge");
     expect(badge).not.toBeNull();
-    expect(badge?.classList.contains("status-badge--accent")).toBe(true);
+    expect(badge?.classList.contains("sl-badge--accent")).toBe(true);
     expect(el.textContent).toContain("运行中");
   });
 });

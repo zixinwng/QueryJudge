@@ -144,11 +144,11 @@ describe("performance page", () => {
 
     await vi.waitFor(() => expect(el.textContent).toContain("张三"));
 
-    expect(el.querySelector(".page-header__title")?.textContent).toContain("绩效报表");
-    expect(el.querySelector(".page-header__subtitle")?.textContent).toContain("判分表现");
+    expect(el.querySelector(".sl-page-header__title")?.textContent).toContain("绩效报表");
+    expect(el.querySelector(".sl-page-header__subtitle")?.textContent).toContain("判分表现");
     expect(el.querySelector(".filter-bar .app-date-picker")).not.toBeNull();
     expect(el.querySelector(".filter-bar .round-select")).not.toBeNull();
-    expect(el.querySelector(".page-header__actions")?.textContent).toContain("下载 CSV");
+    expect(el.querySelector(".sl-page-header__actions")?.textContent).toContain("下载 CSV");
     expect(el.querySelector(".filter-bar__actions")).toBeNull();
 
     const tables = el.querySelectorAll<HTMLElement>(".data-table");
@@ -228,7 +228,7 @@ describe("performance page", () => {
       ),
     );
 
-    el.querySelector<HTMLButtonElement>(".page-header__actions .app-button")!.click();
+    el.querySelector<HTMLButtonElement>(".sl-page-header__actions .app-button")!.click();
 
     await vi.waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
@@ -330,8 +330,8 @@ describe("my records page", () => {
     const el = mountPage(MyRecordsPage);
     await vi.waitFor(() => expect(el.textContent).toContain("无线耳机"));
 
-    expect(el.querySelector(".page-header__title")?.textContent).toContain("我的记录");
-    expect(el.querySelector(".page-header__subtitle")?.textContent).toContain(
+    expect(el.querySelector(".sl-page-header__title")?.textContent).toContain("我的记录");
+    expect(el.querySelector(".sl-page-header__subtitle")?.textContent).toContain(
       "领取与提交的标注记录",
     );
     expect(apiMock).toHaveBeenCalledWith(

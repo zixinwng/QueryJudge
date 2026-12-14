@@ -226,7 +226,7 @@ describe("AppSkeleton", () => {
     await nextTick();
 
     expect(el.querySelector(".app-skeleton")).not.toBeNull();
-    const rows = el.querySelectorAll<HTMLElement>(".app-skeleton__row");
+    const rows = el.querySelectorAll<HTMLElement>(".sl-skeleton__line");
     expect(rows).toHaveLength(2);
     expect(rows[0]?.style.height).toBe("10px");
   });

@@ -148,8 +148,8 @@ describe("members page", () => {
     const el = mountPage(MembersPage);
     await vi.waitFor(() => expect(el.textContent).toContain("admin@example.com"));
 
-    expect(el.querySelector(".page-header__title")?.textContent).toContain("成员");
-    expect(el.querySelector(".page-header__subtitle")?.textContent).toContain("角色、密码与账号状态");
+    expect(el.querySelector(".sl-page-header__title")?.textContent).toContain("成员");
+    expect(el.querySelector(".sl-page-header__subtitle")?.textContent).toContain("角色、密码与账号状态");
     expect(el.querySelector(".data-table")?.textContent).toContain("租户管理员");
     expect(el.querySelector(".data-table")?.textContent).toContain("标注员");
     expect(el.querySelector(".data-table")?.textContent).toContain("仲裁员");
@@ -318,8 +318,8 @@ describe("project management page", () => {
     const el = mountPage(ProjectManagementPage, true);
     await vi.waitFor(() => expect(el.textContent).toContain("项目一"));
 
-    expect(el.querySelector(".page-header__title")?.textContent).toContain("项目");
-    expect(el.querySelector(".page-header__subtitle")?.textContent).toContain("点击项目行");
+    expect(el.querySelector(".sl-page-header__title")?.textContent).toContain("项目");
+    expect(el.querySelector(".sl-page-header__subtitle")?.textContent).toContain("点击项目行");
     expect(el.querySelector(".data-table")?.textContent).toContain("项目二");
 
     el.querySelector<HTMLElement>("tbody tr")!.click();

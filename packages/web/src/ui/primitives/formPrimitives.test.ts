@@ -390,7 +390,7 @@ describe("FilterBar", () => {
     await nextTick();
 
     expect(el.querySelector(".filter-bar")).not.toBeNull();
-    expect(el.querySelector(".filter-bar__fields")?.textContent).toContain("筛选控件");
+    expect(el.querySelector(".sl-filter-bar__fields")?.textContent).toContain("筛选控件");
     expect(el.querySelector(".filter-bar__actions")).toBeNull();
   });
 });

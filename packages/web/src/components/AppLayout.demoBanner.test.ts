@@ -1,14 +1,15 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createPinia } from "pinia";
-import { createApp, defineComponent, h, nextTick, ref, type Component } from "vue";
+import { createApp, defineComponent, h, nextTick, type Component } from "vue";
 import ElementPlus from "element-plus";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import messages from "../locales/zh-CN";
 import { mockViewport, restoreViewport } from "../test/viewport";
 
 const mocks = vi.hoisted(() => ({
+  demo: true,
   route: {
     path: "/projects/p1",
     fullPath: "/projects/p1",
@@ -24,9 +25,10 @@ vi.mock("../api/client", () => ({
   ApiError: class extends Error {},
 }));
 
-vi.mock("../composables/useDemoStatus", () => ({
-  useDemoStatus: () => ({ demo: ref(true), loaded: ref(true) }),
-}));
+vi.mock("../composables/useDemoStatus", async () => {
+  const { ref } = await import("vue");
+  return { useDemoStatus: () => ({ demo: ref(mocks.demo), loaded: ref(true) }) };
+});
 
 vi.mock("vue-router", () => ({
   useRoute: () => mocks.route,
@@ -35,6 +37,12 @@ vi.mock("vue-router", () => ({
 
 import { i18n } from "../i18n";
 import AppLayout from "./AppLayout.vue";
+
+beforeEach(() => {
+  mocks.demo = true;
+  mocks.push.mockClear();
+  mocks.replace.mockClear();
+});
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -63,7 +71,7 @@ function mount() {
   return app;
 }
 
-describe("demo banner copy", () => {
+describe("demo notice copy", () => {
   it("matches the RulePilot wording", () => {
     expect(messages.layout.demoTitle).toBe("演示模式");
     expect(messages.layout.demoBanner).toBe(
@@ -73,40 +81,71 @@ describe("demo banner copy", () => {
   });
 });
 
-describe("AppLayout demo banner", () => {
-  it("renders the title, the limited-operations copy, and a back link", async () => {
+describe("AppLayout demo indicator", () => {
+  it("drops the old full-width banner in favour of the header chip", async () => {
     const app = mount();
     await nextTick();
 
-    const banner = document.querySelector<HTMLElement>(".demo-banner");
-    expect(banner, "demo banner should render in demo mode").not.toBeNull();
-    expect(banner!.querySelector(".demo-banner__title")?.textContent).toBe("演示模式");
-    expect(banner!.textContent).toContain("当前为演示数据，将定时重置，部分操作已受限。");
+    expect(document.querySelector(".demo-banner")).toBeNull();
 
-    const action = banner!.querySelector<HTMLAnchorElement>(".demo-banner__action");
-    expect(action, "back link should render").not.toBeNull();
-    expect(action!.getAttribute("href")).toBe("/");
-    expect(action!.textContent).toBe("返回介绍页");
+    const header = document.querySelector(".sl-header");
+    expect(header, "shared shell header should render").not.toBeNull();
+    const chip = header!.querySelector<HTMLElement>('[data-test="demo-status-chip"]');
+    expect(chip, "demo chip should render in the header").not.toBeNull();
+    expect(chip!.closest(".sl-header__right"), "chip should sit top-right").not.toBeNull();
+    expect(chip!.querySelector('[data-test="demo-status-popover"]')).toBeNull();
 
     app.unmount();
   });
 
-  it("aligns the banner box and action styling with RulePilot", () => {
+  it("opens the popover with the demo copy and returns to the intro page", async () => {
+    const app = mount();
+    await nextTick();
+
+    const trigger = document.querySelector<HTMLButtonElement>(
+      '[data-test="demo-status-trigger"]',
+    );
+    expect(trigger, "chip trigger should render").not.toBeNull();
+    trigger!.click();
+    await nextTick();
+
+    const popover = document.querySelector<HTMLElement>('[data-test="demo-status-popover"]');
+    expect(popover, "popover should open on click").not.toBeNull();
+    expect(popover!.textContent).toContain("演示模式");
+    expect(popover!.textContent).toContain(
+      "当前为演示数据，将定时重置，部分操作已受限。",
+    );
+
+    const exit = popover!.querySelector<HTMLAnchorElement>('[data-test="demo-status-exit"]');
+    expect(exit, "exit link should render").not.toBeNull();
+    expect(exit!.getAttribute("href")).toBe("/");
+    expect(exit!.textContent).toContain("返回介绍页");
+
+    exit!.click();
+    await nextTick();
+    expect(mocks.push).toHaveBeenCalledWith("/");
+
+    app.unmount();
+  });
+
+  it("hides the chip outside demo mode", async () => {
+    mocks.demo = false;
+    const app = mount();
+    await nextTick();
+
+    expect(document.querySelector('[data-test="demo-status-chip"]')).toBeNull();
+    expect(document.querySelector(".demo-banner")).toBeNull();
+
+    app.unmount();
+  });
+
+  it("keeps the demo banner out of the layout source", () => {
     const source = readFileSync(
       resolve(process.cwd(), "src/components/AppLayout.vue"),
       "utf8",
     );
 
-    expect(source).toMatch(
-      /\.demo-banner\s*\{[^}]*display:\s*flex[^}]*align-items:\s*center[^}]*gap:\s*var\(--space-3\)[^}]*margin-bottom:\s*var\(--space-4\)[^}]*padding:\s*10px 16px[^}]*border:\s*1px solid var\(--accent\)[^}]*border-radius:\s*var\(--radius-md\)[^}]*background:\s*var\(--accent-soft\)[^}]*color:\s*var\(--text\)[^}]*font-size:\s*13px/s,
-    );
-    expect(source).toMatch(/\.demo-banner__title\s*\{[^}]*font-weight:\s*(?:600|500)/s);
-    expect(source).toMatch(
-      /\.demo-banner__action\s*\{[^}]*margin-left:\s*auto[^}]*border:\s*1px solid var\(--line\)[^}]*border-radius:\s*var\(--radius-sm\)[^}]*padding:\s*4px 12px[^}]*background:\s*var\(--surface\)[^}]*color:\s*var\(--text\)[^}]*font-weight:\s*500[^}]*text-decoration:\s*none/s,
-    );
-    expect(source).toMatch(
-      /\.demo-banner__action:hover\s*\{[^}]*background:\s*var\(--surface-hover\)/s,
-    );
-    expect(source).toMatch(/@media \(max-width: 639px\)[\s\S]*?\.demo-banner\s*\{[^}]*flex-wrap:\s*wrap/s);
+    expect(source).not.toContain('class="demo-banner"');
+    expect(source).not.toContain(".demo-banner {");
   });
 });

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 const status = read("src/ui/patterns/StatusBadge.vue");
+const shell = read("src/ui-kit/shell.css");
 const modeCard = read("src/ui/patterns/ModeCard.vue");
 const gradeScale = read("src/ui/patterns/GradeScale.vue");
 const layout = read("src/components/AppLayout.vue");
@@ -13,12 +14,13 @@ const theme = read("src/ui/theme.css");
 
 describe("text on tint", () => {
   it("uses on-tint variants in the base components", () => {
-    expect(status).toContain("color: var(--accent-on-tint)");
-    expect(status).toContain("color: var(--success-on-tint)");
-    expect(status).toContain("color: var(--warning-on-tint)");
-    expect(status).toContain("color: var(--danger-on-tint)");
+    expect(status).toContain('from "../../ui-kit"');
+    expect(shell).toContain("color: var(--accent-on-tint)");
+    expect(shell).toContain("color: var(--success-on-tint)");
+    expect(shell).toContain("color: var(--warning-on-tint)");
+    expect(shell).toContain("color: var(--danger-on-tint)");
     expect(modeCard).toContain("color: var(--accent-on-tint)");
-    expect(layout).toContain("color: var(--accent-on-tint)");
+    expect(layout).toContain(":active-path=\"route.path\"");
     expect(login).toContain("color: var(--accent-on-tint)");
   });
 

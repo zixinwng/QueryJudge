@@ -192,7 +192,7 @@ describe.each([
     await settle();
 
     expect(el.querySelector(".qj-page")).not.toBeNull();
-    expect(el.querySelector(".page-header__title")).not.toBeNull();
+    expect(el.querySelector(".sl-page-header__title")).not.toBeNull();
     expect(document.querySelector(".el-dialog")).toBeNull();
   });
 });
