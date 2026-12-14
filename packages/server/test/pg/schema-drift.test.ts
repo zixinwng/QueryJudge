@@ -76,7 +76,7 @@ describe("postgres and sqlite migrated catalogs", () => {
     const sqliteTables = listSqliteTables();
 
     expect(pgTables).toEqual(sqliteTables);
-    expect(pgTables).toHaveLength(29);
+    expect(pgTables).toHaveLength(30);
   });
 
   it("have the same columns, types, nullability, defaults, and primary keys", async () => {
@@ -114,7 +114,7 @@ describe("postgres and sqlite migrated catalogs", () => {
     const textColumns = result.rows.filter(
       (row) => !INTERNAL_TABLES.has(row.table_name),
     );
-    expect(textColumns).toHaveLength(176);
+    expect(textColumns).toHaveLength(198);
     for (const row of textColumns) {
       expect(
         row.collation_name,

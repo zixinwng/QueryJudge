@@ -22,6 +22,13 @@
       "when": 1797141077471,
       "tag": "0002_tense_firebird",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797240551646,
+      "tag": "0003_neat_professor_monster",
+      "breakpoints": true
     }
   ]
 }

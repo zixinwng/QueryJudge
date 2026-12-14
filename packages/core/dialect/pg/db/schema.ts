@@ -56,6 +56,13 @@ const createdAt = () => ts("created_at");
 
 const updatedAt = () => ts("updated_at");
 
+// gate_runs was added after timestamp defaults moved to the application layer,
+// so its SQLite migration has no SQL default. Keep the PG catalog identical.
+const tsApp = (name: string) =>
+  timestamp(name, { withTimezone: true, precision: 0, mode: "date" })
+    .notNull()
+    .$defaultFn(dbNow);
+
 export const setupState = pgTable("setup_state", {
   id: cText("id").primaryKey(),
   createdAt: createdAt(),
@@ -320,8 +327,8 @@ export const gateRuns = pgTable(
     callbackUrl: cText("callback_url"),
     callbackStatus: cText("callback_status"),
     errorCode: cText("error_code"),
-    createdAt: createdAt(),
-    updatedAt: updatedAt(),
+    createdAt: tsApp("created_at"),
+    updatedAt: tsApp("updated_at"),
     completedAt: timestamp("completed_at", {
       withTimezone: true,
       precision: 0,
