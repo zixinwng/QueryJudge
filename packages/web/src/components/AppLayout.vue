@@ -195,7 +195,11 @@ function onUserCommand(command: string): void {
       </el-aside>
       <el-main class="app-main">
         <div ref="mainRef" class="app-main__scroll">
-          <div v-if="isDemoInstance" class="demo-banner">{{ t("layout.demoBanner") }}</div>
+          <div v-if="isDemoInstance" class="demo-banner">
+            <span class="demo-banner__title">{{ t("layout.demoTitle") }}</span>
+            <span>{{ t("layout.demoBanner") }}</span>
+            <router-link class="demo-banner__action" to="/">{{ t("layout.demoBack") }}</router-link>
+          </div>
           <router-view :key="pageViewKey(route.params)" />
         </div>
       </el-main>
@@ -478,12 +482,40 @@ function onUserCommand(command: string): void {
   padding: var(--page-pad);
 }
 .demo-banner {
-  margin: calc(-1 * var(--page-pad)) calc(-1 * var(--page-pad)) var(--space-4);
-  padding: 8px var(--page-pad);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: 10px 16px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
   background: var(--accent-soft);
-  border-bottom: 1px solid var(--line);
-  color: var(--accent-on-tint);
+  color: var(--text);
   font-size: 13px;
+}
+.demo-banner__title {
+  font-weight: 600;
+}
+.demo-banner__action {
+  margin-left: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 4px 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+}
+.demo-banner__action:hover {
+  background: var(--surface-hover);
+}
+@media (max-width: 639px) {
+  .demo-banner {
+    flex-wrap: wrap;
+  }
+  .demo-banner__action {
+    margin-left: 0;
+  }
 }
 
 /* Drawer shell ----------------------------------------------------------

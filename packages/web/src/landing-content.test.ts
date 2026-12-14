@@ -117,9 +117,9 @@ describe("landing content (repositioning)", () => {
     expect(landing.caseQuerySetName).toBe("耳机类目 · 核心查询集");
   });
 
-  it("demo reset wording is consistent across banner and footer", () => {
+  it("keeps the demo reset time in the footer and the banner copy aligned with RulePilot", () => {
     expect(landing.footerDemoNote).toContain("03:17 (UTC)");
-    expect(messages.layout.demoBanner).toContain("03:17 (UTC)");
+    expect(messages.layout.demoBanner).toBe("当前为演示数据，将定时重置，部分操作已受限。");
     expect(landing).not.toHaveProperty("heroDemoNote");
   });
 });

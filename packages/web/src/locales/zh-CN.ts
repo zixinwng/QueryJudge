@@ -32,7 +32,9 @@ export default {
     noProject: "暂无项目",
     projectSwitcher: "切换项目",
     logout: "退出登录",
-    demoBanner: "演示实例 · 数据每日 03:17 (UTC) 重置，可放心操作",
+    demoTitle: "演示模式",
+    demoBanner: "当前为演示数据，将定时重置，部分操作已受限。",
+    demoBack: "返回介绍页",
     projectInvalid: "项目不存在或已被删除，已切换到当前项目",
   },
   apiTokens: {
