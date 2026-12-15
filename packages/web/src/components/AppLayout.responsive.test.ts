@@ -167,6 +167,38 @@ describe("AppLayout shared shell", () => {
     app.unmount();
   });
 
+  it("opens the account menu from the whole footer row and runs its commands", async () => {
+    mockViewport(1440);
+    const { app } = mount({
+      id: "u1",
+      email: "pm@example.com",
+      name: "PM",
+      roles: ["project_manager"],
+    });
+    await nextTick();
+    const trigger = document.querySelector<HTMLButtonElement>(
+      '[data-test="sidebar-account-trigger"]',
+    );
+    expect(trigger).not.toBeNull();
+    expect(trigger!.textContent).toContain("pm@example.com");
+    trigger!.click();
+    await vi.waitFor(() => {
+      expect(document.querySelector(".sidebar-account-popper")).not.toBeNull();
+    });
+    const items = [
+      ...document.querySelectorAll<HTMLElement>(
+        ".sidebar-account-popper .el-dropdown-menu__item",
+      ),
+    ];
+    const tokens = items.find((item) => item.textContent?.includes("API Token"));
+    expect(tokens).toBeDefined();
+    tokens!.click();
+    await vi.waitFor(() => {
+      expect(mocks.push).toHaveBeenCalledWith("/settings/tokens");
+    });
+    app.unmount();
+  });
+
   it("highlights only the rounds entry on a nested rounds route", async () => {
     mockViewport(1440);
     route.path = "/projects/p1/rounds";

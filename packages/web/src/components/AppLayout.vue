@@ -293,47 +293,47 @@ const commands = computed<CommandItem[]>(() => {
     </template>
 
     <template #sidebar-footer>
-      <div class="sidebar-account" :aria-label="t('layout.sidebarAccount')">
-        <span class="sidebar-account__avatar" aria-hidden="true">{{ userInitial || "Q" }}</span>
-        <span
-          class="sidebar-account__email"
+      <el-dropdown
+        class="sidebar-account-dropdown"
+        trigger="click"
+        placement="top-end"
+        popper-class="sidebar-account-popper"
+        @command="onUserCommand"
+      >
+        <button
+          type="button"
+          class="sidebar-account"
+          :aria-label="`${t('layout.accountMenu')}: ${auth.user?.name ?? ''}`"
           :title="`${auth.user?.name ?? ''} · ${auth.user?.email ?? ''}`"
-        >{{ auth.user?.email || auth.user?.name }}</span>
-        <el-dropdown trigger="click" placement="top-end" popper-class="sidebar-account-popper">
-          <button
-            type="button"
-            class="sidebar-account__more"
-            :aria-label="t('layout.accountMenu')"
-            data-test="sidebar-account-more"
-          >
+          data-test="sidebar-account-trigger"
+        >
+          <span class="sidebar-account__avatar" aria-hidden="true">{{ userInitial || "Q" }}</span>
+          <span class="sidebar-account__email">{{ auth.user?.email || auth.user?.name }}</span>
+          <span class="sidebar-account__more" aria-hidden="true">
             <el-icon :size="16"><MoreFilled /></el-icon>
-          </button>
-          <template #dropdown>
-            <el-dropdown-menu class="sidebar-account-menu">
-              <p v-if="auth.user?.name" class="sidebar-account-menu__identity">
-                <span>{{ auth.user.name }}</span>
-                <small>{{ auth.user.email }}</small>
-              </p>
-              <el-dropdown-item command="projectSettings">
-                <el-icon><Setting /></el-icon>
-                {{ t("layout.projectSettings") }}
-              </el-dropdown-item>
-              <el-dropdown-item command="tokens">
-                <el-icon><Key /></el-icon>
-                {{ t("layout.navTokens") }}
-              </el-dropdown-item>
-              <el-dropdown-item command="help">
-                <el-icon><QuestionFilled /></el-icon>
-                {{ t("layout.helpFeedback") }}
-              </el-dropdown-item>
-              <el-dropdown-item command="logout" divided>
-                <el-icon><SwitchButton /></el-icon>
-                {{ t("layout.logout") }}
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-      </div>
+          </span>
+        </button>
+        <template #dropdown>
+          <el-dropdown-menu class="sidebar-account-menu">
+            <el-dropdown-item command="projectSettings">
+              <el-icon><Setting /></el-icon>
+              {{ t("layout.projectSettings") }}
+            </el-dropdown-item>
+            <el-dropdown-item command="tokens">
+              <el-icon><Key /></el-icon>
+              {{ t("layout.navTokens") }}
+            </el-dropdown-item>
+            <el-dropdown-item command="help">
+              <el-icon><QuestionFilled /></el-icon>
+              {{ t("layout.helpFeedback") }}
+            </el-dropdown-item>
+            <el-dropdown-item command="logout" divided>
+              <el-icon><SwitchButton /></el-icon>
+              {{ t("layout.logout") }}
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
     </template>
 
     <template #drawer-footer>
@@ -473,12 +473,33 @@ const commands = computed<CommandItem[]>(() => {
   padding: var(--space-3) 2px 2px;
   background: var(--surface);
 }
+.sidebar-account-dropdown {
+  display: block;
+  width: 100%;
+}
 .sidebar-account {
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
   min-width: 0;
-  padding: 0;
+  min-height: 36px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--motion);
+}
+.sidebar-account:hover {
+  background: var(--surface-hover);
+}
+.sidebar-account:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 .sidebar-account__avatar {
   display: inline-flex;
@@ -512,23 +533,8 @@ const commands = computed<CommandItem[]>(() => {
   flex: 0 0 auto;
   width: 28px;
   height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
   color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background var(--motion),
-    color var(--motion);
-}
-.sidebar-account__more:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-.sidebar-account__more:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  pointer-events: none;
 }
 
 :global(.sidebar-account-popper.el-popper) {
@@ -570,28 +576,6 @@ const commands = computed<CommandItem[]>(() => {
 :global(.sidebar-account-popper .el-dropdown-menu__item .el-icon) {
   color: var(--text-muted);
   font-size: 15px;
-}
-:global(.sidebar-account-menu__identity) {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0 0 4px;
-  padding: 8px 10px 9px;
-  border-bottom: 1px solid var(--line);
-  color: var(--text);
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.4;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-:global(.sidebar-account-menu__identity small) {
-  overflow: hidden;
-  color: var(--text-faint);
-  font-size: 11px;
-  font-weight: 400;
-  text-overflow: ellipsis;
 }
 /* 40px hit areas at every width; the icon glyphs keep their own sizes. */
 .header-token-button {
