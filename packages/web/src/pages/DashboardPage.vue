@@ -505,7 +505,7 @@ onMounted(load);
               :title="t('page.dashboard.health.title')"
               :description="t('page.dashboard.health.description')"
             />
-            <div class="qj-metric-grid health-grid">
+            <div class="health-grid">
               <MetricTile
                 :label="healthAgreementLabel"
                 :value="healthAgreementValue"
@@ -649,10 +649,59 @@ onMounted(load);
 .focus-card__health {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   padding: var(--space-4);
   border-top: 1px solid var(--line);
   background: var(--surface);
+}
+
+.health-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  min-width: 0;
+}
+
+.health-grid :deep(.metric-tile) {
+  padding: 2px var(--space-4);
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.health-grid :deep(.metric-tile:first-child) {
+  padding-left: 0;
+  border-left: 0;
+}
+
+@media (max-width: 959px) {
+  .health-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--space-4);
+  }
+
+  .health-grid :deep(.metric-tile:nth-child(3)) {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+@media (max-width: 639px) {
+  .health-grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  .health-grid :deep(.metric-tile) {
+    padding: var(--space-3) 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .health-grid :deep(.metric-tile:first-child) {
+    padding-top: 0;
+    border-top: 0;
+  }
 }
 
 .focus-card {

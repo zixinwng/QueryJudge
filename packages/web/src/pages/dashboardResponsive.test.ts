@@ -13,8 +13,9 @@ describe("Dashboard responsive", () => {
   });
   it("prevents grid overflow on narrow screens", () => {
     expect(source).toContain("minmax(min(100%, 170px), 1fr)");
-    expect(source).toContain("qj-metric-grid health-grid");
+    expect(source).toContain('class="health-grid"');
+    expect(source).toMatch(/\.health-grid\s*\{[^}]*grid-template-columns:\s*repeat\(4/s);
+    expect(source).toContain(".health-grid :deep(.metric-tile:first-child)");
     expect(layout).toContain("minmax(min(100%, 150px), 1fr)");
-    expect(layout).toMatch(/\.qj-metric-grid\s*\{[^}]*gap:\s*1px/s);
   });
 });

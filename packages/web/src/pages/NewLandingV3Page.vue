@@ -612,8 +612,6 @@ async function copyCode(): Promise<void> {
 .nl3-section,
 .nl3-facts {
   box-sizing: border-box;
-  border-right: 1px solid var(--line);
-  border-left: 1px solid var(--line);
 }
 
 .nl3-section {
