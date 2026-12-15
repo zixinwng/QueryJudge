@@ -139,7 +139,7 @@ components:
     backgroundColor: "var(--surface)"
     textColor: "var(--text)"
     rounded: "{rounded.md}"
-    padding: 20px
+    padding: 24px
   keycap:
     backgroundColor: "var(--surface-raised)"
     textColor: "var(--text-muted)"
@@ -265,7 +265,7 @@ QueryJudge 是搜索/推荐团队的相关性评估工作台：把「双盲双�
 规则：
 - 标题靠字号与字重建立层级，不靠全大写或彩色；中文不要全大写化。
 - 数值型内容统一 `tnum`；关键指标（nDCG、Kappa、ECE、百分比）右对齐或列内对齐。
-- 每页至多一个 hero 级大标题（≤ 38px，仅 Landing / 登录 / 空态引导使用）；工作台内不出现 40px+ 展示字。
+- 每页至多一个 hero 级大标题（Landing hero 可用 `clamp(32px, 3.5vw, 50px)`，登录/空态引导 ≤ 38px）；工作台内不出现 40px+ 展示字（考试得分等大号指标数字除外）。
 
 ## 5. 布局、间距与几何
 
@@ -273,7 +273,7 @@ QueryJudge 是搜索/推荐团队的相关性评估工作台：把「双盲双�
 
 - **Shell**：顶栏 `56px`（手机 `48px`）；侧边栏 `220px`，紧凑 `184px`；导航项高 `36px`；页面左右内边距 `24px`（≤959px 为 `16px`，≤639px 为 `12px`）。
 - **内容宽度**：`narrow 860px`（阅读/表单/报告单列）、`default 1120px`、`wide 1280px`、`form 440px`（登录、设置等单列表单）。
-- **间距**：4 / 8 / 12 / 16 / 24 / 32 / 48；卡片内边距 16–20px，弹窗内边距 20px，页面区块间距 24–32px；表格单元格更紧凑（8–12px 垂直）。
+- **间距**：4 / 8 / 12 / 16 / 24 / 32 / 48；卡片内边距 16–20px，弹窗内边距 24px（`--space-6`），页面区块间距 24–32px；表格单元格更紧凑（8–12px 垂直）。
 - **圆角**：4px（小 chip、keycap）/ 6px（按钮、输入、卡片）/ 8px（容器、弹窗、指标卡）/ 9999px（状态胶囊、头像）。不使用 12px+ 的大圆角卡片，不使用胶囊主按钮。
 - **阴影**：默认无阴影或 `--shadow-card`；浮层/弹层才用 `--shadow-popover`。深色下更依赖边框与 surface 阶梯。
 - **动效**：`140ms cubic-bezier(0.2, 0, 0, 1)`；只动 `transform/opacity`，不使用 `transition: all`；`prefers-reduced-motion` 下关闭非必要动画。
@@ -291,7 +291,7 @@ QueryJudge 是搜索/推荐团队的相关性评估工作台：把「双盲双�
 
 ### 6.1 按钮与操作
 
-- **主按钮**：`accent-fill` 底 + `--on-accent` 文字；每屏/每卡片区至多一个。高度 32–36px，圆角 6px。不用渐变、不用纯白/纯黑反色作为品牌主按钮。
+- **主按钮**：`accent-fill` 底 + `--on-accent` 文字；每屏/每卡片区至多一个。工作台内高度 32–36px（Landing CTA 可 44–46px），圆角 6px。不用渐变、不用纯白/纯黑反色作为品牌主按钮。
 - **次按钮**：`surface` + `line` 1px 边框 + `text`；hover 使用 `surface-hover`。
 - **文字按钮/图标按钮**：用于表格行内低风险操作；图标按钮必须有 `aria-label` 与 tooltip。
 - **危险按钮**：仅用于最终确认步骤；先在说明文字里写清影响范围（例如「将作废本轮 100 对标签」）。
@@ -373,7 +373,7 @@ QueryJudge 是搜索/推荐团队的相关性评估工作台：把「双盲双�
 ### Don't
 - 不修改 `packages/web/src/ui-kit/`（由 `_shared/ui-kit` 同步生成）；品牌差异只写在 `packages/web/src/ui/` 覆盖层。
 - 不硬编码十六进制颜色、像素断点或绕过 token / Element Plus 映射。
-- 不使用渐变（包括渐变按钮/背景）、玻璃拟态、霓虹发光、彩色大底、超过 8px 的卡片圆角或胶囊主按钮。
+- 不使用渐变（包括渐变按钮/背景）、玻璃拟态、霓虹发光、彩色大底、超过 8px 的卡片圆角或胶囊主按钮（共享 `ui-kit` 的骨架屏 shimmer 动画除外，该目录只读）。
 - 不把 `grade-*` 当装饰色，也不把 `success/warning/danger` 换色做品牌强调；不用 `--text-faint` 承载关键状态。
 - 不堆叠卡片（card 套 card）、不滥用居中大标题、不在工作台使用 hero 级 40px+ 展示字。
 - 不新增第二套图标风格或第二个 UI 组件库；不直接使用裸 Element Plus 弹窗/表单替代现有 primitives（除非 pattern 尚不存在并同步补测试）。

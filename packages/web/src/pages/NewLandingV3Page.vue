@@ -532,8 +532,7 @@ async function copyCode(): Promise<void> {
   top: 0;
   z-index: 30;
   border-bottom: 1px solid transparent;
-  background: color-mix(in srgb, var(--bg) 86%, transparent);
-  backdrop-filter: blur(14px);
+  background: var(--bg);
   transition: border-color var(--motion);
 }
 
@@ -634,7 +633,7 @@ async function copyCode(): Promise<void> {
   margin: 12px 0 0;
   color: var(--text);
   font-size: clamp(28px, 2.8vw, 38px);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.18;
 }
@@ -713,7 +712,7 @@ async function copyCode(): Promise<void> {
 
 .nl3-h1 {
   margin: 0;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.14;
 }
@@ -1357,7 +1356,7 @@ async function copyCode(): Promise<void> {
 .nl3-final h2 {
   margin: 0;
   font-size: clamp(28px, 3vw, 38px);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.18;
 }
@@ -1547,8 +1546,8 @@ async function copyCode(): Promise<void> {
 
   .nl3-compare-card.is-us {
     border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+    border-top: 2px solid var(--accent);
     background: color-mix(in srgb, var(--accent) 4%, var(--surface));
-    box-shadow: inset 0 2px 0 var(--accent);
   }
 
   .nl3-compare-card h3 {

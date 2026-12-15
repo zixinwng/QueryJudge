@@ -154,12 +154,6 @@ async function enterAs(role: DemoRole): Promise<void> {
         <div class="hero-field">
           <RelevanceField />
         </div>
-        <div class="hero-glass" aria-hidden="true">
-          <span class="hg-edge hg-edge--top" />
-          <span class="hg-edge hg-edge--right" />
-          <span class="hg-edge hg-edge--bottom" />
-          <span class="hg-edge hg-edge--left" />
-        </div>
         <div class="hero-copy">
           <p class="hero-eyebrow">{{ t("page.landing.heroEyebrow") }}</p>
           <h1 class="hero-title">
@@ -336,13 +330,6 @@ docker run -d -p 3000:3000 \
   font-family: var(--font-sans);
 }
 
-/* Keep the landing's faint text and grade-0 numeral at 4.5:1 on the app
- * dark background while the rest of the palette stays token-driven. */
-:global(html.dark .landing) {
-  --text-faint: #8896AB;
-  --grade-0: #94A3B8;
-}
-
 :global(body:has(.landing)) {
   margin: 0;
 }
@@ -438,130 +425,13 @@ main {
   left: 50%;
   width: 100vw;
   transform: translateX(-50%);
-  mask-image:
-    linear-gradient(
-      to bottom,
-      transparent 0,
-      #000 120px,
-      #000 calc(100% - 120px),
-      transparent 100%
-    ),
-    linear-gradient(
-      to right,
-      transparent 0,
-      #000 120px,
-      #000 calc(100% - 120px),
-      transparent 100%
-    );
-  mask-composite: intersect;
   pointer-events: none;
-}
-
-/* Full-bleed frosted rim: the matrix stays crisp in the middle and dissolves
- * into glass at the viewport edges. */
-.hero-glass {
-  position: absolute;
-  z-index: 0;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 100vw;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.hg-edge {
-  position: absolute;
-  display: block;
-}
-
-.hg-edge--top {
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 120px;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--bg) 38%, transparent),
-    transparent
-  );
-  mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
-}
-
-.hg-edge--right {
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 120px;
-  background: linear-gradient(
-    to left,
-    color-mix(in srgb, var(--bg) 38%, transparent),
-    transparent
-  );
-  mask-image: linear-gradient(to left, #000 0%, transparent 100%);
-}
-
-.hg-edge--bottom {
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 120px;
-  background: linear-gradient(
-    to top,
-    color-mix(in srgb, var(--bg) 38%, transparent),
-    transparent
-  );
-  mask-image: linear-gradient(to top, #000 0%, transparent 100%);
-}
-
-.hg-edge--left {
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 120px;
-  background: linear-gradient(
-    to right,
-    color-mix(in srgb, var(--bg) 38%, transparent),
-    transparent
-  );
-  mask-image: linear-gradient(to right, #000 0%, transparent 100%);
 }
 
 .hero-copy {
   position: relative;
   z-index: 1;
   min-width: 0;
-}
-
-/* Keep the matrix from competing with the headline: soften it behind the
- * copy, then fade the veil out before it reaches the board. */
-.hero-copy::before {
-  position: absolute;
-  z-index: -1;
-  inset: -40px -56px;
-  background: color-mix(in srgb, var(--bg) 22%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  mask-image:
-    linear-gradient(
-      to right,
-      transparent 0,
-      rgba(0, 0, 0, 0.58) 48px,
-      rgba(0, 0, 0, 0.82) 120px,
-      rgba(0, 0, 0, 0.82) 72%,
-      transparent 100%
-    ),
-    linear-gradient(
-      to bottom,
-      transparent 0,
-      rgba(0, 0, 0, 0.6) 40px,
-      rgba(0, 0, 0, 0.82) 80px,
-      rgba(0, 0, 0, 0.82) calc(100% - 80px),
-      transparent 100%
-    );
-  mask-composite: intersect;
-  content: "";
-  pointer-events: none;
 }
 
 .hero-eyebrow {
@@ -576,7 +446,7 @@ main {
 .hero-title {
   margin: 0;
   color: var(--text);
-  font-size: clamp(40px, 4.1vw, 52px);
+  font-size: clamp(40px, 4.1vw, 50px);
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1.08;
@@ -924,58 +794,8 @@ section[id] {
     padding: 56px 0 140px;
   }
 
-  .hero-copy::before {
-    inset: -28px -32px;
-    mask-image:
-      linear-gradient(
-        to bottom,
-        transparent 0,
-        rgba(0, 0, 0, 0.6) 28px,
-        rgba(0, 0, 0, 0.82) 64px,
-        rgba(0, 0, 0, 0.82) calc(100% - 64px),
-        transparent 100%
-      ),
-      linear-gradient(
-        to right,
-        transparent 0,
-        rgba(0, 0, 0, 0.6) 32px,
-        rgba(0, 0, 0, 0.82) 64px,
-        rgba(0, 0, 0, 0.82) 90%,
-        transparent 100%
-      );
-    mask-composite: intersect;
-  }
-
-  .hero-field {
-    mask-image:
-      linear-gradient(
-        to bottom,
-        transparent 0,
-        #000 80px,
-        #000 calc(100% - 80px),
-        transparent 100%
-      ),
-      linear-gradient(
-        to right,
-        transparent 0,
-        #000 80px,
-        #000 calc(100% - 80px),
-        transparent 100%
-      );
-  }
-
-  .hg-edge--top,
-  .hg-edge--bottom {
-    height: 80px;
-  }
-
-  .hg-edge--left,
-  .hg-edge--right {
-    width: 80px;
-  }
-
   .hero-title {
-    font-size: clamp(38px, 6.5vw, 52px);
+    font-size: clamp(38px, 6.5vw, 50px);
   }
 
   .hero-panel {

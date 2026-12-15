@@ -3,7 +3,6 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const landingSource = readFileSync(resolve(process.cwd(), "src/pages/LandingPage.vue"), "utf8");
 const tokens = readFileSync(resolve(process.cwd(), "src/ui/tokens.css"), "utf8");
 
 function channel(value: number): number {
@@ -30,10 +29,10 @@ describe("landing surface tokens", () => {
     expect(contrast("#475569", "#F7F8FA")).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("scopes the lifted dark values to html.dark", () => {
-    expect(landingSource).toContain(":global(html.dark .landing)");
-    expect(landingSource).toContain("--text-faint: #8896AB;");
-    expect(landingSource).toContain("--grade-0: #94A3B8;");
+  it("keeps dark faint text and grade-0 numerals at AA on the app background", () => {
+    const dark = tokens.slice(tokens.indexOf("html.dark {"));
+    expect(dark).toContain("--text-faint: #8896AB;");
+    expect(dark).toContain("--grade-0: #94A3B8;");
     expect(contrast("#8896AB", "#0B0D11")).toBeGreaterThanOrEqual(4.5);
     expect(contrast("#94A3B8", "#0B0D11")).toBeGreaterThanOrEqual(4.5);
   });

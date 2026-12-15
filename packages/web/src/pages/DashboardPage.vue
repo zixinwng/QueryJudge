@@ -818,6 +818,7 @@ onMounted(load);
 }
 
 .round-row {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(180px, 280px);
   gap: var(--space-4);
@@ -846,8 +847,14 @@ onMounted(load);
   outline-offset: -1px;
 }
 
-.round-row--focus {
-  box-shadow: inset 3px 0 0 var(--accent);
+.round-row--focus::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: var(--accent);
+  content: "";
 }
 
 .round-row__identity {

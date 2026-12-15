@@ -60,13 +60,21 @@ let cols = 0;
 let rows = 0;
 let cells: MatrixCell[] = [];
 let copyRect: Rect | null = null;
+const LIGHT_GRADES: readonly [Rgb, Rgb, Rgb, Rgb] = [
+  [71, 85, 105],
+  [220, 38, 38],
+  [3, 105, 161],
+  [21, 128, 61],
+];
+const DARK_GRADES: readonly [Rgb, Rgb, Rgb, Rgb] = [
+  [148, 163, 184],
+  [251, 146, 60],
+  [250, 204, 21],
+  [52, 211, 153],
+];
+
 let palette: Palette = {
-  grades: [
-    [107, 114, 128],
-    [194, 65, 12],
-    [161, 98, 7],
-    [21, 128, 61],
-  ],
+  grades: LIGHT_GRADES,
   dark: false,
 };
 
@@ -114,14 +122,16 @@ function readPalette(): Palette {
   const read = (name: string, fallback: Rgb): Rgb =>
     parseColor(styles?.getPropertyValue(name) ?? "", fallback);
 
+  const dark = document.documentElement.classList.contains("dark");
+  const fallback = dark ? DARK_GRADES : LIGHT_GRADES;
   return {
     grades: [
-      read("--grade-0", [107, 114, 128]),
-      read("--grade-1", [194, 65, 12]),
-      read("--grade-2", [161, 98, 7]),
-      read("--grade-3", [21, 128, 61]),
+      read("--grade-0", fallback[0]),
+      read("--grade-1", fallback[1]),
+      read("--grade-2", fallback[2]),
+      read("--grade-3", fallback[3]),
     ],
-    dark: document.documentElement.classList.contains("dark"),
+    dark,
   };
 }
 

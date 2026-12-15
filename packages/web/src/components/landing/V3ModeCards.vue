@@ -66,8 +66,8 @@ const rows = nl3.modes.rows.map((mode) => ({
 
 .mode-card.is-default {
   border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+  border-top: 2px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 4%, var(--surface));
-  box-shadow: inset 0 2px 0 var(--accent);
 }
 
 .mode-head {
@@ -80,7 +80,7 @@ const rows = nl3.modes.rows.map((mode) => ({
   margin: 0;
   color: var(--text);
   font-size: 21px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 

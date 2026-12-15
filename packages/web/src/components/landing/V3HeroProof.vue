@@ -141,7 +141,7 @@ const attrs = ["无线", "降噪", "蓝牙"] as const;
   margin: 0;
   color: var(--text);
   font-size: clamp(22px, 2vw, 26px);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.2;
 }

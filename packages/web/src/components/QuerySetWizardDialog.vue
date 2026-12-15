@@ -1109,11 +1109,14 @@ function goSets(): void {
   cursor: help;
 }
 
-.quota-help-trigger:hover,
-.quota-help-trigger:focus-visible {
+.quota-help-trigger:hover {
   border-color: var(--accent);
   color: var(--accent);
-  outline: none;
+}
+
+.quota-help-trigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .quota-help-popover {
