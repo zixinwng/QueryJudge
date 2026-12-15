@@ -531,23 +531,25 @@ async function copyCode(): Promise<void> {
   position: sticky;
   top: 0;
   z-index: 30;
-  border-bottom: 1px solid transparent;
+  border-bottom: 1px solid var(--line);
   background: var(--bg);
-  transition: border-color var(--motion);
+  transition:
+    border-color var(--motion),
+    background var(--motion);
 }
 
 .nl3-nav.is-scrolled {
-  border-bottom-color: var(--line);
+  background: var(--surface);
 }
 
 .nl3-nav-inner {
   display: flex;
   align-items: center;
-  gap: 36px;
-  max-width: 1200px;
-  height: 64px;
+  gap: 28px;
+  max-width: 1120px;
+  height: 56px;
   margin: 0 auto;
-  padding: 0 32px;
+  padding: 0 24px;
 }
 
 .nl3-brand {
@@ -593,15 +595,15 @@ async function copyCode(): Promise<void> {
 .nl3-section,
 .nl3-facts,
 .nl3-footer-inner {
-  max-width: 1200px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding-right: 32px;
-  padding-left: 32px;
+  padding-right: 24px;
+  padding-left: 24px;
 }
 
 .nl3-section {
-  padding-top: 96px;
-  padding-bottom: 96px;
+  padding-top: 72px;
+  padding-bottom: 72px;
 }
 
 .nl3-section--band {
@@ -630,12 +632,12 @@ async function copyCode(): Promise<void> {
 }
 
 .nl3-h2 {
-  margin: 12px 0 0;
+  margin: 10px 0 0;
   color: var(--text);
-  font-size: clamp(28px, 2.8vw, 38px);
+  font-size: clamp(26px, 2.6vw, 34px);
   font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 1.18;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
 }
 
 .nl3-h2 span {
@@ -644,17 +646,17 @@ async function copyCode(): Promise<void> {
 
 .nl3-note {
   max-width: 620px;
-  margin: 16px 0 0;
+  margin: 14px 0 0;
   color: var(--text-muted);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.7;
   text-wrap: pretty;
 }
 
 .nl3-head {
   max-width: 720px;
-  margin-bottom: 44px;
-  scroll-margin-top: 88px;
+  margin-bottom: 32px;
+  scroll-margin-top: 80px;
 }
 
 .nl3-head--left {
@@ -688,20 +690,20 @@ async function copyCode(): Promise<void> {
   display: grid;
   grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
   align-items: center;
-  gap: 64px;
-  padding-top: 76px;
-  padding-bottom: 48px;
+  gap: 48px;
+  padding-top: 56px;
+  padding-bottom: 40px;
 }
 
 .nl3-eyebrow {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 22px;
+  margin: 0 0 18px;
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 11px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
 }
 
 .nl3-eyebrow-rule {
@@ -713,31 +715,31 @@ async function copyCode(): Promise<void> {
 .nl3-h1 {
   margin: 0;
   font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.14;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
 }
 
 .nl3-h1-line {
   display: block;
   color: var(--text);
-  font-size: clamp(32px, 3.5vw, 50px);
+  font-size: clamp(36px, 4vw, 56px);
 }
 
 .nl3-h1-line--lead {
-  margin-bottom: 5px;
+  margin-bottom: 6px;
   color: var(--text-muted);
-  font-size: clamp(20px, 1.85vw, 27px);
+  font-size: clamp(18px, 1.6vw, 23px);
   font-weight: 500;
-  letter-spacing: 0;
-  line-height: 1.35;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
 }
 
 .nl3-lead {
-  max-width: 560px;
-  margin: 24px 0 0;
+  max-width: 540px;
+  margin: 20px 0 0;
   color: var(--text-muted);
-  font-size: 17px;
-  line-height: 1.75;
+  font-size: 15px;
+  line-height: 1.7;
   text-wrap: pretty;
 }
 
@@ -745,8 +747,8 @@ async function copyCode(): Promise<void> {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 14px 24px;
-  margin-top: 32px;
+  gap: 12px 20px;
+  margin-top: 28px;
 }
 
 .nl3-btn {
@@ -755,13 +757,14 @@ async function copyCode(): Promise<void> {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  height: 46px;
-  padding: 0 20px;
+  height: 40px;
+  padding: 0 16px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   font: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   line-height: 1;
   text-decoration: none;
   cursor: pointer;
@@ -829,7 +832,7 @@ async function copyCode(): Promise<void> {
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
@@ -862,7 +865,7 @@ async function copyCode(): Promise<void> {
 
 /* ---------- Facts ---------- */
 .nl3-facts {
-  padding-bottom: 36px;
+  padding-bottom: 28px;
 }
 
 .nl3-facts-grid {
@@ -877,7 +880,7 @@ async function copyCode(): Promise<void> {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 20px 24px 18px;
+  padding: 16px 20px;
   border-left: 1px solid var(--line);
 }
 
@@ -890,7 +893,7 @@ async function copyCode(): Promise<void> {
   order: 1;
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.1;
@@ -925,7 +928,7 @@ async function copyCode(): Promise<void> {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
-  gap: 72px;
+  gap: 56px;
   align-items: start;
 }
 
@@ -1078,6 +1081,7 @@ async function copyCode(): Promise<void> {
 .nl3-compare-table-wrap {
   overflow-x: auto;
   border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
   background: var(--bg);
 }
 
@@ -1085,12 +1089,12 @@ async function copyCode(): Promise<void> {
   width: 100%;
   min-width: 560px;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .nl3-compare-table th,
 .nl3-compare-table td {
-  padding: 14px 18px;
+  padding: 12px 16px;
   border-top: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
@@ -1138,7 +1142,7 @@ async function copyCode(): Promise<void> {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: 72px;
+  gap: 56px;
   align-items: start;
 }
 
@@ -1178,7 +1182,9 @@ async function copyCode(): Promise<void> {
 
 .nl3-code {
   border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
   background: var(--surface);
+  overflow: hidden;
 }
 
 .nl3-code-head {
@@ -1226,7 +1232,9 @@ async function copyCode(): Promise<void> {
   margin: 0;
   padding: 0;
   border: 1px solid var(--line);
+  border-radius: var(--radius-md);
   background: var(--bg);
+  overflow: hidden;
   list-style: none;
 }
 
@@ -1266,7 +1274,7 @@ async function copyCode(): Promise<void> {
 .nl3-faq-layout {
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  gap: 72px;
+  gap: 56px;
   align-items: start;
 }
 
@@ -1348,14 +1356,14 @@ async function copyCode(): Promise<void> {
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   align-items: center;
   gap: 48px;
-  max-width: 1200px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 64px 32px;
+  padding: 56px 24px;
 }
 
 .nl3-final h2 {
   margin: 0;
-  font-size: clamp(28px, 3vw, 38px);
+  font-size: clamp(26px, 2.8vw, 34px);
   font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.18;

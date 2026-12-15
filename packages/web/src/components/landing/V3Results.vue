@@ -87,7 +87,9 @@ const rows = [
 .results {
   min-width: 0;
   border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
   background: var(--surface);
+  overflow: hidden;
 }
 
 .results-head {

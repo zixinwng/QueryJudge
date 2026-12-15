@@ -219,7 +219,9 @@ function selectStep(index: number): void {
   grid-template-columns: 252px minmax(0, 1fr);
   min-height: 430px;
   border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
   background: var(--surface);
+  overflow: hidden;
 }
 
 .run-rail {

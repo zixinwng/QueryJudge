@@ -59,8 +59,9 @@ const rows = nl3.modes.rows.map((mode) => ({
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 24px;
+  padding: 20px;
   border: 1px solid var(--line);
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 
@@ -79,9 +80,9 @@ const rows = nl3.modes.rows.map((mode) => ({
 .mode-head h3 {
   margin: 0;
   color: var(--text);
-  font-size: 21px;
+  font-size: 19px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 .mode-badge {

@@ -90,7 +90,6 @@ function onImageError(): void {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
-  box-shadow: var(--shadow-card);
 }
 
 .query-product-card__label,

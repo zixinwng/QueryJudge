@@ -28,7 +28,7 @@ withDefaults(
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -37,17 +37,19 @@ withDefaults(
 .metric-tile__label {
   color: var(--text-muted);
   font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   line-height: 1.4;
 }
 
 .metric-tile__value {
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 22px;
+  font-size: 24px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
 }
 
 .metric-tile__hint {

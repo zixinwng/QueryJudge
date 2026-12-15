@@ -80,8 +80,10 @@ const attrs = ["无线", "降噪", "蓝牙"] as const;
   box-sizing: border-box;
   min-width: 0;
   border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
+  overflow: hidden;
 }
 
 .hp-head {

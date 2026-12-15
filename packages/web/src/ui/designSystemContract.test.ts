@@ -69,6 +69,17 @@ describe("DESIGN.md contract", () => {
     expect(offenders(/box-shadow:\s*inset[^;]*var\(--accent\)/)).toEqual([]);
   });
 
+  it("keeps cards flat instead of using card shadows", () => {
+    expect(offenders(/(?<![-\w])box-shadow:\s*var\(--shadow-card\)/)).toEqual([]);
+  });
+
+  it("keeps cards and controls on the 6px geometry", () => {
+    const tokens = files.find(({ path }) => path === "src/ui/tokens.css");
+    expect(tokens?.source).toContain("--radius-md: 6px;");
+    const dialog = files.find(({ path }) => path === "src/ui/primitives/AppDialog.vue");
+    expect(dialog?.source).toContain("--el-dialog-border-radius: var(--radius-lg);");
+  });
+
   it("uses the surface token for dialogs", () => {
     const dialog = files.find(({ path }) => path === "src/ui/primitives/AppDialog.vue");
     expect(dialog?.source).toContain("--el-dialog-bg-color: var(--surface);");

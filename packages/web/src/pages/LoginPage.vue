@@ -249,6 +249,7 @@ async function onSubmit(): Promise<void> {
   width: 100%;
   padding: var(--space-8);
   border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 

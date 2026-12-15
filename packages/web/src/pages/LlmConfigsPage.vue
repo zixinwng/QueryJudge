@@ -1202,7 +1202,6 @@ onUnmounted(stopPolling);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
-  box-shadow: var(--shadow-card);
   transition: border-color var(--motion);
 }
 .roster-card:hover:not(.roster-card--disabled) {

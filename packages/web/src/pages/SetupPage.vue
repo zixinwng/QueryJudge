@@ -198,6 +198,7 @@ async function onSubmit(): Promise<void> {
   box-sizing: border-box;
   padding: var(--space-8);
   border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 

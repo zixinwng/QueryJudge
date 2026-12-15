@@ -346,7 +346,6 @@ watch(projectId, (id) => {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
-  box-shadow: var(--shadow-card);
 }
 
 @media (max-width: 959px) {

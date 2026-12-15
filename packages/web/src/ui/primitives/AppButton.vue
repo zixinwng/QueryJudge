@@ -64,7 +64,7 @@ const elSize = computed(() => (props.size === "sm" ? "small" : "default"));
 }
 
 .app-button--md {
-  height: 32px;
+  height: 34px;
   padding: 0 14px;
   font-size: 13px;
 }

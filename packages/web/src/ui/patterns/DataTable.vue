@@ -460,13 +460,32 @@ function cardClass(row: Record<string, unknown>, index: number) {
   --el-table-text-color: var(--text);
   --el-table-row-hover-bg-color: var(--surface-hover);
   width: 100%;
+  font-size: 13px;
+}
+
+.data-table__table :deep(th.el-table__cell) {
+  height: 36px;
+  padding: 0;
 }
 
 .data-table__table :deep(th.el-table__cell .cell) {
   display: inline-flex;
   align-items: center;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
   white-space: nowrap;
   text-overflow: clip;
+}
+
+.data-table__table :deep(td.el-table__cell) {
+  padding: 9px 0;
+}
+
+.data-table__table :deep(td.el-table__cell:first-child .cell) {
+  font-weight: 500;
 }
 
 .data-table__table :deep(th.el-table__cell.is-right .cell) {
