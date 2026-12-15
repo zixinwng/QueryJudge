@@ -81,7 +81,12 @@ function selectGrade(grade: number): void {
   selectedGrade.value = grade;
   const allowed = new Set(tagsForGrade(symptomConfig.value, grade).map((tag) => tag.key));
   selectedTags.value = selectedTags.value.filter((key) => allowed.has(key));
-  if (reasonRequired(grade)) focusReasonInput("grading-reason");
+}
+
+function focusReason(): boolean {
+  if (selectedGrade.value === null || !reasonRequired(selectedGrade.value)) return false;
+  focusReasonInput("grading-reason");
+  return true;
 }
 
 function onSubmit(): void {
@@ -99,6 +104,7 @@ useJudgementKeyboard({
   submitting: () => props.submitting,
   onSelectGrade: selectGrade,
   onSubmit,
+  focusReason,
 });
 
 // A fresh item resets the grading form.

@@ -108,7 +108,7 @@ describe("GradingPanel", () => {
     expect(gradeButtons(el)[2]?.classList.contains("is-selected")).toBe(true);
   });
 
-  it("focuses the reason textarea after picking a grade that needs a reason", async () => {
+  it("keeps focus after picking a grade and focuses the reason on Enter", async () => {
     const el = mountPanel();
 
     gradeButtons(el)[0]?.click();
@@ -116,16 +116,39 @@ describe("GradingPanel", () => {
     await nextTick();
     const textarea = el.querySelector<HTMLTextAreaElement>("textarea");
     expect(textarea).not.toBeNull();
+    expect(document.activeElement).not.toBe(textarea);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    await nextTick();
+    await nextTick();
     expect(document.activeElement).toBe(textarea);
   });
 
-  it("moves focus to the reason textarea after a keyboard grade shortcut", async () => {
+  it("focuses the reason textarea on Tab after a keyboard grade shortcut", async () => {
     const el = mountPanel();
 
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "1" }));
     await nextTick();
     await nextTick();
+    expect(document.activeElement).not.toBe(el.querySelector("textarea"));
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+    await nextTick();
+    await nextTick();
     expect(document.activeElement).toBe(el.querySelector("textarea"));
+  });
+
+  it("allows changing the grade with another digit before focusing the reason", async () => {
+    const el = mountPanel();
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "1" }));
+    await nextTick();
+    expect(gradeButtons(el)[1]?.classList.contains("is-selected")).toBe(true);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "3" }));
+    await nextTick();
+    expect(gradeButtons(el)[3]?.classList.contains("is-selected")).toBe(true);
+    expect(el.querySelector("textarea")).toBeNull();
   });
 
   it("submits only with Ctrl/Cmd+Enter, not plain Enter", async () => {

@@ -86,7 +86,12 @@ function selectGrade(grade: number): void {
   const allowed = new Set(tagsForGrade(symptomConfig.value, grade).map((tag) => tag.key));
   selectedTags.value = selectedTags.value.filter((key) => allowed.has(key));
   if (store.error === "reason_required") store.clearError();
+}
+
+function focusReason(): boolean {
+  if (selectedGrade.value === null) return false;
   focusReasonInput("arbitration-reason");
+  return true;
 }
 
 async function onSubmit(): Promise<void> {
@@ -146,6 +151,7 @@ useJudgementKeyboard({
   submitting: () => !currentCase.value || store.submitting,
   onSelectGrade: selectGrade,
   onSubmit: () => void onSubmit(),
+  focusReason,
 });
 
 // A fresh case resets the verdict form.

@@ -52,7 +52,7 @@ afterEach(() => {
 });
 
 describe("arbitration judgement panel focus", () => {
-  it("focuses the reason textarea after choosing a grade", async () => {
+  it("keeps focus after choosing a grade and focuses the reason on Enter", async () => {
     apiMock.mockImplementation((path: string) => {
       if (path === "/api/projects/p1/arbitration/next") return Promise.resolve({ case: CASE });
       if (path === "/api/projects/p1") return Promise.resolve(PROJECT);
@@ -76,7 +76,38 @@ describe("arbitration judgement panel focus", () => {
 
     const textarea = el.querySelector<HTMLTextAreaElement>("textarea");
     expect(textarea).not.toBeNull();
+    expect(document.activeElement).not.toBe(textarea);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    await nextTick();
+    await nextTick();
     expect(document.activeElement).toBe(textarea);
+    app.unmount();
+  });
+
+  it("can change the arbitration grade with digits before focusing the reason", async () => {
+    apiMock.mockImplementation((path: string) => {
+      if (path === "/api/projects/p1/arbitration/next") return Promise.resolve({ case: CASE });
+      if (path === "/api/projects/p1") return Promise.resolve(PROJECT);
+      return Promise.reject(new Error(`unexpected api call: ${path}`));
+    });
+    setActivePinia(createPinia());
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const app = createApp(ArbitrationPage);
+    app.use(i18n);
+    app.use(ElementPlus);
+    app.mount(el);
+
+    await vi.waitFor(() => expect(el.querySelectorAll(".grade-scale__button")).toHaveLength(4));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "0" }));
+    await nextTick();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "3" }));
+    await nextTick();
+
+    const buttons = [...el.querySelectorAll<HTMLButtonElement>(".grade-scale__button")];
+    expect(buttons[3]?.classList.contains("is-selected")).toBe(true);
+    expect(document.activeElement).not.toBe(el.querySelector("textarea"));
     app.unmount();
   });
 });
