@@ -913,6 +913,7 @@ async function copyCode(): Promise<void> {
 
 /* ---------- Facts ---------- */
 .nl3-facts {
+  margin-top: 28px;
   padding-bottom: 28px;
 }
 
@@ -985,7 +986,7 @@ async function copyCode(): Promise<void> {
  * the viewport. These 1px boxes sit at the section's content top instead. */
 .nl3-anchor {
   position: absolute;
-  top: 96px;
+  top: 72px;
   width: 1px;
   height: 1px;
   pointer-events: none;
@@ -1701,6 +1702,7 @@ async function copyCode(): Promise<void> {
   }
 
   .nl3-facts {
+    margin-top: 16px;
     padding-bottom: 20px;
   }
 

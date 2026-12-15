@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { focusReasonInput, useJudgementKeyboard } from "../composables/useJudgementKeyboard";
 import { reasonRequired } from "../stores/rating";
 import { AppButton, GradeScale, QueryProductCard } from "../ui";
 import {
@@ -80,6 +81,7 @@ function selectGrade(grade: number): void {
   selectedGrade.value = grade;
   const allowed = new Set(tagsForGrade(symptomConfig.value, grade).map((tag) => tag.key));
   selectedTags.value = selectedTags.value.filter((key) => allowed.has(key));
+  if (reasonRequired(grade)) focusReasonInput("grading-reason");
 }
 
 function onSubmit(): void {
@@ -92,31 +94,12 @@ function onSubmit(): void {
   );
 }
 
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return (
-    target.tagName === "INPUT" ||
-    target.tagName === "TEXTAREA" ||
-    target.tagName === "SELECT" ||
-    target.isContentEditable
-  );
-}
-
-function onKeydown(e: KeyboardEvent): void {
-  if (props.submitting) return;
-  if (e.key === "Enter") {
-    // Enter inside the reason field must not submit; Ctrl/Cmd+Enter does.
-    if (isEditableTarget(e.target) && !(e.ctrlKey || e.metaKey)) return;
-    e.preventDefault();
-    onSubmit();
-    return;
-  }
-  if (isEditableTarget(e.target)) return;
-  if (e.key >= "0" && e.key <= "9") {
-    const grade = Number(e.key);
-    if (grade < props.levels) selectGrade(grade);
-  }
-}
+useJudgementKeyboard({
+  levels: () => props.levels,
+  submitting: () => props.submitting,
+  onSelectGrade: selectGrade,
+  onSubmit,
+});
 
 // A fresh item resets the grading form.
 watch(
@@ -127,13 +110,6 @@ watch(
     selectedTags.value = [];
   },
 );
-
-onMounted(() => {
-  window.addEventListener("keydown", onKeydown);
-});
-onBeforeUnmount(() => {
-  window.removeEventListener("keydown", onKeydown);
-});
 </script>
 
 <template>
@@ -161,9 +137,10 @@ onBeforeUnmount(() => {
 
         <div class="grade-grid">
           <GradeScale
-            v-model="selectedGrade"
+            :model-value="selectedGrade"
             :levels="levels"
             :disabled="submitting"
+            @update:model-value="selectGrade"
           />
         </div>
         <div class="grade-hint">{{ t("page.rating.gradeHint", { max: gradeHintMax }) }}</div>

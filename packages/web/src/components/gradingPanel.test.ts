@@ -108,6 +108,26 @@ describe("GradingPanel", () => {
     expect(gradeButtons(el)[2]?.classList.contains("is-selected")).toBe(true);
   });
 
+  it("focuses the reason textarea after picking a grade that needs a reason", async () => {
+    const el = mountPanel();
+
+    gradeButtons(el)[0]?.click();
+    await nextTick();
+    await nextTick();
+    const textarea = el.querySelector<HTMLTextAreaElement>("textarea");
+    expect(textarea).not.toBeNull();
+    expect(document.activeElement).toBe(textarea);
+  });
+
+  it("moves focus to the reason textarea after a keyboard grade shortcut", async () => {
+    const el = mountPanel();
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "1" }));
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(el.querySelector("textarea"));
+  });
+
   it("does not leak round, golden, resample, or AI vote wording", () => {
     const el = mountPanel();
 

@@ -450,16 +450,25 @@ const commands = computed<CommandItem[]>(() => {
   align-items: center;
   gap: 12px;
 }
+.sl-shell :deep(.sl-aside__footer) {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: var(--space-4);
+  padding: var(--space-3) 2px 2px;
+  background: var(--surface);
+}
 .sidebar-account {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 2px 4px;
+  min-width: 0;
+  padding: 0;
 }
 .sidebar-account__identity {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
 .sidebar-account__avatar {
@@ -467,14 +476,14 @@ const commands = computed<CommandItem[]>(() => {
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--line-strong);
+  width: 30px;
+  height: 30px;
+  border: 0;
   border-radius: var(--radius-full);
-  background: var(--surface-raised);
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  background: var(--accent-soft);
+  color: var(--accent-on-tint);
+  font-family: var(--font-sans);
+  font-size: 12px;
   font-weight: 600;
 }
 .sidebar-account__meta {
@@ -504,31 +513,30 @@ const commands = computed<CommandItem[]>(() => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
 }
 .sidebar-account__role {
-  color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 1.4;
 }
 .sidebar-account__logout {
   min-height: 24px;
-  padding: 0 7px;
-  border: 1px solid var(--line);
+  padding: 0 6px;
+  border: 0;
   border-radius: var(--radius-xs);
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 11px;
+  font-size: 11.5px;
   cursor: pointer;
   transition:
-    border-color var(--motion),
     color var(--motion),
     background var(--motion);
 }
 .sidebar-account__logout:hover {
-  border-color: var(--line-strong);
   background: var(--surface-hover);
   color: var(--text);
 }

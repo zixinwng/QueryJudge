@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 
 import { api } from "../api/client";
+import { focusReasonInput, useJudgementKeyboard } from "../composables/useJudgementKeyboard";
 import SymptomTagChips from "../components/SymptomTagChips.vue";
 import { useArbitrationStore } from "../stores/arbitration";
 import {
@@ -85,6 +86,7 @@ function selectGrade(grade: number): void {
   const allowed = new Set(tagsForGrade(symptomConfig.value, grade).map((tag) => tag.key));
   selectedTags.value = selectedTags.value.filter((key) => allowed.has(key));
   if (store.error === "reason_required") store.clearError();
+  focusReasonInput("arbitration-reason");
 }
 
 async function onSubmit(): Promise<void> {
@@ -139,31 +141,12 @@ const errorText = computed(() => {
   }
 });
 
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return (
-    target.tagName === "INPUT" ||
-    target.tagName === "TEXTAREA" ||
-    target.tagName === "SELECT" ||
-    target.isContentEditable
-  );
-}
-
-function onKeydown(e: KeyboardEvent): void {
-  if (!currentCase.value || store.submitting) return;
-  if (e.key === "Enter") {
-    // Enter inside the reason field must not submit; Ctrl/Cmd+Enter does.
-    if (isEditableTarget(e.target) && !(e.ctrlKey || e.metaKey)) return;
-    e.preventDefault();
-    void onSubmit();
-    return;
-  }
-  if (isEditableTarget(e.target)) return;
-  if (e.key >= "0" && e.key <= "9") {
-    const grade = Number(e.key);
-    if (grade < levels.value) selectGrade(grade);
-  }
-}
+useJudgementKeyboard({
+  levels: () => (currentCase.value ? levels.value : 0),
+  submitting: () => !currentCase.value || store.submitting,
+  onSelectGrade: selectGrade,
+  onSubmit: () => void onSubmit(),
+});
 
 // A fresh case resets the verdict form.
 watch(currentCase, () => {
@@ -173,12 +156,10 @@ watch(currentCase, () => {
 });
 
 onMounted(() => {
-  window.addEventListener("keydown", onKeydown);
   void store.start(projectId.value);
   void loadSymptomConfig(projectId.value);
 });
 onBeforeUnmount(() => {
-  window.removeEventListener("keydown", onKeydown);
   if (toastTimer) clearTimeout(toastTimer);
 });
 watch(projectId, (id) => {
@@ -249,7 +230,6 @@ watch(projectId, (id) => {
             <span>{{ t("page.arbitration.judgementPanel") }}</span>
             <span>{{ t("page.arbitration.judgementShortcuts", { max: gradeHintMax }) }}</span>
           </header>
-          <SectionHeader :title="t('page.arbitration.finalTitle')" />
 
           <div
             v-if="store.error && store.error !== 'load_error'"
