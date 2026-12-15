@@ -16,8 +16,18 @@
 .qj-metric-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  gap: var(--space-4);
+  gap: 1px;
   min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--line);
+  overflow: hidden;
+}
+
+.qj-metric-grid > .metric-tile {
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
 }
 
 .qj-scroll-x {

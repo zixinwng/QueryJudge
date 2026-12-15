@@ -49,25 +49,25 @@ const columns = computed(() => {
     {
       key: "name",
       label: t("page.projectDetail.rounds.colName"),
-      minWidth: 220,
+      minWidth: 180,
       mobile: { primary: true },
     },
     {
       key: "status",
       label: t("page.projectDetail.rounds.colStatus"),
-      width: 110,
+      width: 96,
       mobile: { order: 10 },
     },
     {
       key: "progress",
       label: t("page.projectDetail.rounds.colProgress"),
-      minWidth: 220,
+      minWidth: 180,
       mobile: { order: 20 },
     },
     {
       key: "createdAt",
       label: t("page.projectDetail.rounds.colCreatedAt"),
-      width: 180,
+      width: 156,
       mobile: { order: 30 },
     },
   ];
@@ -77,7 +77,7 @@ const columns = computed(() => {
     {
       key: "mode",
       label: t("page.projectDetail.rounds.colMode"),
-      width: 110,
+      width: 90,
       mobile: { order: 15 },
     },
     ...base.slice(1),

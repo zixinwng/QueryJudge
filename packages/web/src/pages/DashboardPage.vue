@@ -505,7 +505,7 @@ onMounted(load);
               :title="t('page.dashboard.health.title')"
               :description="t('page.dashboard.health.description')"
             />
-            <div class="metric-grid health-grid">
+            <div class="qj-metric-grid health-grid">
               <MetricTile
                 :label="healthAgreementLabel"
                 :value="healthAgreementValue"
@@ -650,15 +650,17 @@ onMounted(load);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding-top: var(--space-4);
+  padding: var(--space-4);
   border-top: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .focus-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -669,6 +671,22 @@ onMounted(load);
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
+  padding: var(--space-4) var(--space-4) 0;
+}
+
+.focus-card > .focus-card__progress,
+.focus-card > .focus-card__actions {
+  padding-right: var(--space-4);
+  padding-left: var(--space-4);
+}
+
+.focus-card > .focus-card__progress {
+  margin-top: var(--space-4);
+}
+
+.focus-card > .focus-card__actions {
+  margin-top: var(--space-4);
+  padding-bottom: var(--space-4);
 }
 
 .focus-card__identity {
@@ -923,12 +941,6 @@ onMounted(load);
   display: block;
   height: 100%;
   background: var(--accent);
-}
-
-.metric-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  gap: var(--space-3);
 }
 
 .muted {

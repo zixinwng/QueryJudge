@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 const source = readFileSync(resolve(process.cwd(), "src/pages/DashboardPage.vue"), "utf8");
+const layout = readFileSync(resolve(process.cwd(), "src/ui/layout.css"), "utf8");
 
 describe("Dashboard responsive", () => {
   it("uses the page shell and allowed breakpoint", () => {
@@ -12,6 +13,8 @@ describe("Dashboard responsive", () => {
   });
   it("prevents grid overflow on narrow screens", () => {
     expect(source).toContain("minmax(min(100%, 170px), 1fr)");
-    expect(source).toContain("minmax(min(100%, 150px), 1fr)");
+    expect(source).toContain("qj-metric-grid health-grid");
+    expect(layout).toContain("minmax(min(100%, 150px), 1fr)");
+    expect(layout).toMatch(/\.qj-metric-grid\s*\{[^}]*gap:\s*1px/s);
   });
 });

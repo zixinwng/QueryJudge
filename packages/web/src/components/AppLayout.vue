@@ -7,7 +7,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useDemoStatus } from "../composables/useDemoStatus";
 import { useAuthStore } from "../stores/auth";
 import { useCurrentProjectStore } from "../stores/currentProject";
-import { AppShell, type NavSection as SharedNavSection } from "../ui-kit";
+import { AppShell, type NavItem, type NavSection as SharedNavSection } from "../ui-kit";
 import { buildNavSections } from "../utils/nav";
 import { pageViewKey } from "../utils/pageViewKey";
 import BrandLockup from "./BrandLockup.vue";
@@ -86,6 +86,13 @@ function onUserCommand(command: string): void {
     void onLogout();
   }
 }
+
+/** The dashboard lives at `/projects/:id` and must match exactly; otherwise it
+ * would stay highlighted on every project-scoped child route. */
+function isItemActive(item: NavItem): boolean {
+  if (item.id === "dashboard") return route.path === item.to;
+  return route.path === item.to || route.path.startsWith(`${item.to}/`);
+}
 </script>
 
 <template>
@@ -93,6 +100,7 @@ function onUserCommand(command: string): void {
     ref="shellRef"
     :nav-sections="navSections"
     :active-path="route.path"
+    :is-item-active="isItemActive"
     content-width="full"
     :demo-mode="isDemoInstance"
     :demo-title="t('layout.demoTitle')"

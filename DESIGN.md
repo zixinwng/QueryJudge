@@ -309,7 +309,8 @@ QueryJudge 是搜索/推荐团队评估相关性的**测量仪器**，不是内�
 
 ### 6.4 指标卡与图表
 
-- `MetricTile`：`surface` 底 + 1px `line` + 6px 圆角 + 16px 内边距；标签 11px/600 muted，数值 24px Mono 600（tabular），提示 11px faint；非交互卡片无 hover 反馈。
+- `MetricTile`：`surface` 底 + 16px 内边距；标签 11px/600 muted，数值 24px Mono 600（tabular），提示 11px faint；非交互卡片无 hover 反馈。
+- 多指标成组时使用 GitHub 式连续网格：`qj-metric-grid` 外框 6px 圆角 + 1px `line`，单元之间共享 1px 分隔线（gap 1px + 背景线色），不再渲染为多个彼此分离的浮起圆角卡片。
 - 图表弱化网格与坐标轴；主序列使用 accent，等级分布沿用 `grade-0..3`；图例与直接标签优先，关键数字不得只能 hover 获取。
 - 占比/漏斗/覆盖条使用 1px 发丝基线，不添加装饰性渐变。
 

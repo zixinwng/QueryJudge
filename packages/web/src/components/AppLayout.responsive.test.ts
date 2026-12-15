@@ -167,6 +167,21 @@ describe("AppLayout shared shell", () => {
     app.unmount();
   });
 
+  it("highlights only the rounds entry on a nested rounds route", async () => {
+    mockViewport(1440);
+    route.path = "/projects/p1/rounds";
+    route.fullPath = "/projects/p1/rounds";
+    const { app } = mount();
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll(".sl-nav__link.is-active").length).toBeGreaterThan(0);
+    });
+    const active = [...document.querySelectorAll<HTMLAnchorElement>(".sl-nav__link.is-active")];
+    expect(active).toHaveLength(1);
+    expect(active[0]!.getAttribute("href")).toBe("/projects/p1/rounds");
+    expect(active[0]!.textContent).toContain("评测轮次");
+    app.unmount();
+  });
+
   it("delegates the shell to the shared ui-kit", () => {
     const source = readFileSync(
       resolve(process.cwd(), "src/components/AppLayout.vue"),
@@ -175,6 +190,7 @@ describe("AppLayout shared shell", () => {
     expect(source).toContain('from "../ui-kit"');
     expect(source).toContain("<AppShell");
     expect(source).toContain(':active-path="route.path"');
+    expect(source).toContain(':is-item-active="isItemActive"');
     expect(source).toContain(':nav-sections="navSections"');
     expect(source).toContain(':demo-mode="isDemoInstance"');
     expect(source).toContain('@navigate="(to) => router.push(to)"');

@@ -601,6 +601,13 @@ async function copyCode(): Promise<void> {
   padding-left: 24px;
 }
 
+.nl3-hero,
+.nl3-section,
+.nl3-facts {
+  border-right: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+
 .nl3-section {
   padding-top: 72px;
   padding-bottom: 72px;
