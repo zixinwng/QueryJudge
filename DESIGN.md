@@ -320,8 +320,8 @@ QueryJudge 是搜索/推荐团队评估相关性的**测量仪器**，不是内�
 
 - 三区自上而下：**上下文（查询/商品/来源）→ 判定区（等级、现象标签、理由）→ 操作区**；区块间距 24px，标题区 1px 分隔。
 - `GradeScale` / `GradeBadge` 选中态用 accent 轮廓/底色 + 明确文字/数字；低分理由必填，失败时聚焦到理由输入框。
-- 判定面板顶部使用 `surface-raised` 工具条：左侧 Mono 小标（判定面板/终裁面板），右侧快捷键提示（`0-{max}` 选档、`⌘/Ctrl + Enter` 提交）；面板主体独立内边距。
-- 标注/考试/仲裁共用同一套键盘逻辑（`useJudgementKeyboard`）：数字键选档、Enter 或 `⌘/Ctrl+Enter` 提交；选择分数后自动将焦点移入理由输入框（`grading-reason` / `arbitration-reason`），鼠标点击与键盘选档行为一致。
+- 判定面板顶部使用 `surface-raised` 工具条：左侧 Mono 小标（判定面板/终裁面板），右侧唯一快捷键提示（`按 0-{max} 选档 · Ctrl/⌘ + Enter 提交`）；面板主体独立内边距，不再在下方重复放置同类提示造成文案冲突。
+- 标注/考试/仲裁共用同一套键盘逻辑（`useJudgementKeyboard`）：数字键选档、统一使用 `Ctrl/⌘ + Enter` 提交（普通 Enter 永不隐式提交）；选择分数后自动将焦点移入理由输入框（`grading-reason` / `arbitration-reason`），鼠标点击与键盘选档行为一致。
 - 快捷键提示采用 keycap（`surface-raised` 底 + 1px `line` + Mono 字符，4px 圆角，扁平无 3D 渐变）；`Esc` 关闭弹层，`Tab` 顺序与视觉顺序一致；提交后焦点移到下一条并 `aria-live` 播报。
 - 手机端底部操作条固定且不遮挡内容；主操作占主要宽度。仲裁 A/B 信息视觉对称，审批备注与算法 verdict 分区展示。
 

@@ -143,8 +143,6 @@ watch(
             @update:model-value="selectGrade"
           />
         </div>
-        <div class="grade-hint">{{ t("page.rating.gradeHint", { max: gradeHintMax }) }}</div>
-
         <template v-if="visibleTags.length > 0">
           <div class="symptom-tags-label">{{ t("page.symptomTags.label") }}</div>
           <SymptomTagChips
@@ -250,12 +248,6 @@ watch(
 
 .grading-error {
   margin-bottom: var(--space-3);
-}
-
-.grade-hint {
-  margin-top: var(--space-2);
-  color: var(--text-faint);
-  font-size: 12px;
 }
 
 .symptom-tags-label {

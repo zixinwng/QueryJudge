@@ -28,9 +28,12 @@ export function useJudgementKeyboard(options: JudgementKeyboardOptions): void {
   function onKeydown(event: KeyboardEvent): void {
     if (options.submitting()) return;
     if (event.key === "Enter") {
-      if (isEditableTarget(event.target) && !(event.ctrlKey || event.metaKey)) return;
-      event.preventDefault();
-      options.onSubmit();
+      // One submit gesture everywhere: Ctrl/⌘ + Enter (Enter alone stays a
+      // newline inside the reason field and never submits implicitly).
+      if (event.ctrlKey || event.metaKey) {
+        event.preventDefault();
+        options.onSubmit();
+      }
       return;
     }
     if (isEditableTarget(event.target)) return;

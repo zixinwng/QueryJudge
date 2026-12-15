@@ -128,6 +128,20 @@ describe("GradingPanel", () => {
     expect(document.activeElement).toBe(el.querySelector("textarea"));
   });
 
+  it("submits only with Ctrl/Cmd+Enter, not plain Enter", async () => {
+    const onSubmit = vi.fn();
+    mountPanel(onSubmit);
+    gradeButtons(document.body)[2]?.click();
+    await nextTick();
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }),
+    );
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   it("does not leak round, golden, resample, or AI vote wording", () => {
     const el = mountPanel();
 

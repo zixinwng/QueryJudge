@@ -247,8 +247,6 @@ watch(projectId, (id) => {
               @update:model-value="selectGrade"
             />
           </div>
-          <div class="grade-hint">{{ t("page.arbitration.gradeHint", { max: gradeHintMax }) }}</div>
-
           <template v-if="selectedGrade !== null">
             <div v-if="visibleTags.length > 0" class="symptom-tags-block">
               <label class="reason-label">{{ t("page.symptomTags.label") }}</label>
@@ -431,11 +429,6 @@ watch(projectId, (id) => {
   background: var(--surface-raised);
   color: var(--danger);
   font-size: 13px;
-}
-
-.grade-hint {
-  color: var(--text-faint);
-  font-size: 12px;
 }
 
 .reason-label {
