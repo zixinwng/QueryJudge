@@ -142,63 +142,72 @@ async function copyCode(): Promise<void> {
 
     <main>
       <section class="nl3-hero">
-        <div class="nl3-hero-copy">
-          <p class="nl3-eyebrow">
-            <span class="nl3-eyebrow-rule" aria-hidden="true" />
-            {{ nl3.hero.eyebrow }}
-          </p>
-          <h1 class="nl3-h1">
-            <span
-              v-for="(line, index) in nl3.hero.titleLines"
-              :key="line"
-              class="nl3-h1-line"
-              :class="{ 'nl3-h1-line--lead': index === 0 }"
-            >{{ line }}</span>
-          </h1>
-          <p class="nl3-lead">{{ nl3.hero.sub }}</p>
-          <div class="nl3-actions">
-            <button
-              class="nl3-btn nl3-btn--primary"
-              type="button"
-              :disabled="entering"
-              @click="onPrimary"
-            >
-              {{ entering ? "进入中…" : primaryLabel }}
-            </button>
-            <button
-              v-if="isDemo"
-              class="nl3-link"
-              type="button"
-              :disabled="entering"
-              @click="enterAs('rater')"
-            >
-              {{ nl3.hero.ctaRater }}
-              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                <path
-                  d="M3 8h9M9 4.5 12.5 8 9 11.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.4"
-                />
-              </svg>
-            </button>
-            <a v-else class="nl3-link" href="#how">
-              {{ nl3.hero.secondary }}
-              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                <path
-                  d="M3 8h9M9 4.5 12.5 8 9 11.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.4"
-                />
-              </svg>
-            </a>
-          </div>
-          <p v-if="isDemo" class="nl3-hint">{{ nl3.hero.hint }}</p>
-          <p v-if="enterError" class="nl3-error" role="alert">演示登录失败，请稍后重试</p>
+        <div class="nl3-hero-meta" aria-hidden="true">
+          <span>QUERYJUDGE / RELEVANCE EVALUATION</span>
+          <span class="nl3-hero-meta-status">
+            <i />
+            {{ isDemoInstance ? "DEMO INSTANCE" : "OPEN SOURCE · SELF-HOSTED" }}
+          </span>
         </div>
+        <div class="nl3-hero-grid">
+          <div class="nl3-hero-copy">
+            <p class="nl3-eyebrow">
+              <span class="nl3-eyebrow-rule" aria-hidden="true" />
+              {{ nl3.hero.eyebrow }}
+            </p>
+            <h1 class="nl3-h1">
+              <span
+                v-for="(line, index) in nl3.hero.titleLines"
+                :key="line"
+                class="nl3-h1-line"
+                :class="{ 'nl3-h1-line--lead': index === 0 }"
+              >{{ line }}</span>
+            </h1>
+            <p class="nl3-lead">{{ nl3.hero.sub }}</p>
+            <div class="nl3-actions">
+              <button
+                class="nl3-btn nl3-btn--primary"
+                type="button"
+                :disabled="entering"
+                @click="onPrimary"
+              >
+                {{ entering ? "进入中…" : primaryLabel }}
+              </button>
+              <button
+                v-if="isDemo"
+                class="nl3-link"
+                type="button"
+                :disabled="entering"
+                @click="enterAs('rater')"
+              >
+                {{ nl3.hero.ctaRater }}
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <path
+                    d="M3 8h9M9 4.5 12.5 8 9 11.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                  />
+                </svg>
+              </button>
+              <a v-else class="nl3-link" href="#how">
+                {{ nl3.hero.secondary }}
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <path
+                    d="M3 8h9M9 4.5 12.5 8 9 11.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                  />
+                </svg>
+              </a>
+            </div>
+            <p v-if="isDemo" class="nl3-hint">{{ nl3.hero.hint }}</p>
+            <p v-if="enterError" class="nl3-error" role="alert">演示登录失败，请稍后重试</p>
+          </div>
 
-        <V3HeroProof class="nl3-proof" />
+          <V3HeroProof class="nl3-proof" />
+        </div>
       </section>
 
       <section class="nl3-facts" aria-label="产品要点">
@@ -591,7 +600,6 @@ async function copyCode(): Promise<void> {
 }
 
 /* ---------- Shared type ---------- */
-.nl3-hero,
 .nl3-section,
 .nl3-facts,
 .nl3-footer-inner {
@@ -601,9 +609,9 @@ async function copyCode(): Promise<void> {
   padding-left: 24px;
 }
 
-.nl3-hero,
 .nl3-section,
 .nl3-facts {
+  box-sizing: border-box;
   border-right: 1px solid var(--line);
   border-left: 1px solid var(--line);
 }
@@ -693,13 +701,48 @@ async function copyCode(): Promise<void> {
 
 /* ---------- Hero ---------- */
 .nl3-hero {
-  position: relative;
+  box-sizing: border-box;
+  max-width: 1120px;
+  margin: 24px auto 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.nl3-hero-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.nl3-hero-meta-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.nl3-hero-meta-status i {
+  width: 6px;
+  height: 6px;
+  background: var(--success);
+}
+
+.nl3-hero-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
   align-items: center;
   gap: 48px;
-  padding-top: 56px;
-  padding-bottom: 40px;
+  padding: 48px 40px 40px;
 }
 
 .nl3-eyebrow {
@@ -1439,8 +1482,9 @@ async function copyCode(): Promise<void> {
     gap: 18px;
   }
 
-  .nl3-hero {
-    gap: 44px;
+  .nl3-hero-grid {
+    gap: 36px;
+    padding: 40px 32px 32px;
   }
 
   .nl3-problem,
@@ -1468,11 +1512,10 @@ async function copyCode(): Promise<void> {
     margin-left: auto;
   }
 
-  .nl3-hero {
+  .nl3-hero-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 40px;
-    padding-top: 56px;
-    padding-bottom: 36px;
+    gap: 32px;
+    padding: 32px 24px;
   }
 
   .nl3-proof {
@@ -1610,7 +1653,6 @@ async function copyCode(): Promise<void> {
     padding: 0 16px;
   }
 
-  .nl3-hero,
   .nl3-section,
   .nl3-facts,
   .nl3-footer-inner {
@@ -1619,7 +1661,19 @@ async function copyCode(): Promise<void> {
   }
 
   .nl3-hero {
-    padding-top: 44px;
+    margin-top: 16px;
+    border-radius: 0;
+    border-right: 0;
+    border-left: 0;
+  }
+
+  .nl3-hero-meta {
+    padding: 8px 14px;
+    font-size: 9px;
+  }
+
+  .nl3-hero-grid {
+    padding: 24px 16px;
   }
 
   .nl3-h1-line {

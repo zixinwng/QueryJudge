@@ -245,6 +245,10 @@ watch(projectId, (id) => {
         </section>
 
         <section class="verdict-section">
+          <header class="verdict-section__head">
+            <span>{{ t("page.arbitration.judgementPanel") }}</span>
+            <span>{{ t("page.arbitration.judgementShortcuts", { max: gradeHintMax }) }}</span>
+          </header>
           <SectionHeader :title="t('page.arbitration.finalTitle')" />
 
           <div
@@ -319,8 +323,8 @@ watch(projectId, (id) => {
 
 .arbitration-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.85fr);
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
+  gap: var(--space-6);
   align-items: start;
 }
 
@@ -346,6 +350,41 @@ watch(projectId, (id) => {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
+}
+
+.verdict-section {
+  padding: 0;
+  overflow: hidden;
+}
+
+.verdict-section > :not(.verdict-section__head) {
+  margin-right: var(--space-4);
+  margin-left: var(--space-4);
+}
+
+.verdict-section > :last-child {
+  margin-bottom: var(--space-4);
+}
+
+.verdict-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px var(--space-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.verdict-section__head span:last-child {
+  color: var(--text-faint);
+  font-weight: 400;
+  text-align: right;
 }
 
 @media (max-width: 959px) {

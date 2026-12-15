@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { Key, Plus, User } from "@element-plus/icons-vue";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import { useDemoStatus } from "../composables/useDemoStatus";
+import { useTheme } from "../composables/useTheme";
 import { useAuthStore } from "../stores/auth";
 import { useCurrentProjectStore } from "../stores/currentProject";
 import { AppShell, type NavItem, type NavSection as SharedNavSection } from "../ui-kit";
 import { buildNavSections } from "../utils/nav";
 import { pageViewKey } from "../utils/pageViewKey";
 import BrandLockup from "./BrandLockup.vue";
+import CommandPalette, { type CommandItem } from "./CommandPalette.vue";
 import ThemeToggle from "./ThemeToggle.vue";
 
 const { t } = useI18n();
@@ -19,8 +21,10 @@ const router = useRouter();
 const auth = useAuthStore();
 const currentProject = useCurrentProjectStore();
 const { demo: isDemoInstance } = useDemoStatus();
+const { isDark, toggleTheme } = useTheme();
 
 const shellRef = ref<InstanceType<typeof AppShell> | null>(null);
+const paletteOpen = ref(false);
 
 const roles = computed(() => auth.user?.roles ?? []);
 const canManage = computed(() =>
@@ -38,6 +42,21 @@ const navSections = computed<SharedNavSection[]>(() =>
   })),
 );
 const userInitial = computed(() => auth.user?.name?.trim().charAt(0).toUpperCase() ?? "");
+const userRoleLabel = computed(() => {
+  const roles = auth.user?.roles ?? [];
+  if (roles.includes("tenant_admin")) return t("layout.roleAdmin");
+  if (roles.includes("project_manager")) return t("layout.roleManager");
+  if (roles.includes("arbitrator")) return t("layout.roleArbitrator");
+  if (roles.includes("rater")) return t("layout.roleRater");
+  return "";
+});
+const activePageLabel = computed(() => {
+  for (const section of navSections.value) {
+    const match = section.items.find((item) => isItemActive(item));
+    if (match) return match.label;
+  }
+  return "";
+});
 
 // The shared shell owns the scrolling main column, so reset it here when the
 // route changes instead of reaching into page state.
@@ -46,10 +65,21 @@ watch(() => route.fullPath, () => {
   root?.querySelector<HTMLElement>(".sl-main")?.scrollTo({ top: 0 });
 });
 
+function onDocumentKeydown(event: KeyboardEvent): void {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    paletteOpen.value = !paletteOpen.value;
+  }
+}
+
 onMounted(() => {
   // Routes without a project id (members, settings) never trigger the
   // router's project guard, so the layout makes sure the list is loaded.
   void currentProject.ensureLoaded();
+  document.addEventListener("keydown", onDocumentKeydown);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener("keydown", onDocumentKeydown);
 });
 
 async function onSelectProject(id: string): Promise<void> {
@@ -93,6 +123,54 @@ function isItemActive(item: NavItem): boolean {
   if (item.id === "dashboard") return route.path === item.to;
   return route.path === item.to || route.path.startsWith(`${item.to}/`);
 }
+
+const commands = computed<CommandItem[]>(() => {
+  const items: CommandItem[] = [];
+  for (const section of navSections.value) {
+    for (const item of section.items) {
+      items.push({
+        id: `nav-${item.id}`,
+        group: t("layout.commandNav"),
+        label: item.label,
+        hint: section.label,
+        run: () => void router.push(item.to),
+      });
+    }
+  }
+  for (const project of currentProject.projects) {
+    if (project.id === currentProject.currentId) continue;
+    items.push({
+      id: `project-${project.id}`,
+      group: t("layout.commandProjects"),
+      label: project.name,
+      hint: t("layout.projectSwitcher"),
+      keywords: "project 项目 switch",
+      run: () => void onSelectProject(project.id),
+    });
+  }
+  if (canManage.value && currentProject.currentId) {
+    items.push({
+      id: "action-new-evaluation",
+      group: t("layout.commandActions"),
+      label: t("layout.newEvaluation"),
+      hint: "N",
+      run: onCreateEvaluation,
+    });
+  }
+  items.push({
+    id: "action-theme",
+    group: t("layout.commandActions"),
+    label: isDark.value ? t("theme.toLight") : t("theme.toDark"),
+    run: toggleTheme,
+  });
+  items.push({
+    id: "action-tokens",
+    group: t("layout.commandActions"),
+    label: t("layout.navTokens"),
+    run: () => void router.push("/settings/tokens"),
+  });
+  return items;
+});
 </script>
 
 <template>
@@ -122,6 +200,7 @@ function isItemActive(item: NavItem): boolean {
           :model-value="currentProject.currentId"
           class="project-switcher"
           :aria-label="t('layout.projectSwitcher')"
+          filterable
           @change="onSelectProject"
         >
           <el-option
@@ -132,10 +211,28 @@ function isItemActive(item: NavItem): boolean {
           />
         </el-select>
         <span v-else class="no-project">{{ t("layout.noProject") }}</span>
+        <template v-if="activePageLabel">
+          <span class="header-crumb-sep" aria-hidden="true">/</span>
+          <span class="header-page-label">{{ activePageLabel }}</span>
+        </template>
       </div>
     </template>
 
     <template #header-actions>
+      <button
+        type="button"
+        class="command-trigger"
+        :aria-label="t('layout.commandTriggerLabel')"
+        data-test="command-palette-trigger"
+        @click="paletteOpen = true"
+      >
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.75" stroke="currentColor" stroke-width="1.4" />
+          <path d="m10.6 10.6 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        </svg>
+        <span class="command-trigger__label">{{ t("layout.commandTrigger") }}</span>
+        <kbd class="command-trigger__key">⌘K</kbd>
+      </button>
       <el-button
         v-if="canManage && currentProject.currentId"
         type="primary"
@@ -193,6 +290,24 @@ function isItemActive(item: NavItem): boolean {
       </div>
     </template>
 
+    <template #sidebar-footer>
+      <div class="sidebar-account" :aria-label="t('layout.sidebarAccount')">
+        <div class="sidebar-account__identity">
+          <span class="sidebar-account__avatar" aria-hidden="true">{{ userInitial || "Q" }}</span>
+          <span class="sidebar-account__meta">
+            <span class="sidebar-account__name">{{ auth.user?.name }}</span>
+            <span class="sidebar-account__email">{{ auth.user?.email }}</span>
+          </span>
+        </div>
+        <div class="sidebar-account__footer">
+          <span class="sidebar-account__role">{{ userRoleLabel }}</span>
+          <button type="button" class="sidebar-account__logout" @click="onLogout">
+            {{ t("layout.logout") }}
+          </button>
+        </div>
+      </div>
+    </template>
+
     <template #drawer-footer>
       <div class="nav-drawer-foot">
         <div class="app-user nav-drawer-user">
@@ -205,6 +320,17 @@ function isItemActive(item: NavItem): boolean {
 
     <router-view :key="pageViewKey(route.params)" />
   </AppShell>
+
+  <CommandPalette
+    :open="paletteOpen"
+    :items="commands"
+    :title="t('layout.commandPaletteTitle')"
+    :search-placeholder="t('layout.commandSearchPlaceholder')"
+    :empty-text="t('layout.commandEmpty')"
+    :hint-navigate="t('layout.commandHintNavigate')"
+    :hint-close="t('layout.commandHintClose')"
+    @close="paletteOpen = false"
+  />
 </template>
 
 <style scoped>
@@ -221,14 +347,90 @@ function isItemActive(item: NavItem): boolean {
   flex: 1;
   display: flex;
   align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 .project-switcher {
-  width: 280px;
+  width: 260px;
+}
+.project-switcher :deep(.el-select__wrapper) {
+  min-height: 32px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  font-weight: 500;
+}
+.project-switcher :deep(.el-select__wrapper:hover) {
+  border-color: var(--line);
+  background: var(--surface-raised);
+}
+.project-switcher :deep(.el-select__wrapper.is-focused) {
+  border-color: var(--accent);
+  background: var(--surface-raised);
+  box-shadow: none;
+}
+.header-crumb-sep {
+  color: var(--line-strong);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.header-page-label {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .no-project {
   font-size: 13px;
   color: var(--text-faint);
+}
+.command-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: 216px;
+  height: 34px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text-faint);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--motion),
+    background var(--motion),
+    color var(--motion);
+}
+.command-trigger:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.command-trigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.command-trigger__label {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-trigger__key {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.4;
 }
 .header-create-icon {
   display: none;
@@ -242,10 +444,97 @@ function isItemActive(item: NavItem): boolean {
 .header-user-menu {
   display: none;
 }
+/* Account identity now lives in the sidebar footer / mobile drawer. */
 .header-user {
-  display: flex;
+  display: none;
   align-items: center;
   gap: 12px;
+}
+.sidebar-account {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 4px;
+}
+.sidebar-account__identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sidebar-account__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+.sidebar-account__meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+.sidebar-account__name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-account__email {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-account__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sidebar-account__role {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.sidebar-account__logout {
+  min-height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    border-color var(--motion),
+    color var(--motion),
+    background var(--motion);
+}
+.sidebar-account__logout:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.sidebar-account__logout:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 /* 40px hit areas at every width; the icon glyphs keep their own sizes. */
 .header-token-button {
@@ -327,6 +616,22 @@ function isItemActive(item: NavItem): boolean {
     width: 100%;
     max-width: 240px;
   }
+  .header-page-label,
+  .header-crumb-sep {
+    display: none;
+  }
+  .command-trigger {
+    width: 76px;
+  }
+  .command-trigger__label {
+    display: none;
+  }
+  .command-trigger__key {
+    margin-left: auto;
+  }
+  .header-token-button {
+    display: none;
+  }
   /* Header identity only — the drawer footer keeps its own identity block. */
   .header-user .app-user-email {
     display: none;
@@ -341,6 +646,14 @@ function isItemActive(item: NavItem): boolean {
   .project-switcher {
     width: 100%;
     max-width: none;
+  }
+  .command-trigger {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+  .command-trigger__key {
+    display: none;
   }
   .header-user-menu {
     display: inline-flex;
@@ -372,6 +685,9 @@ function isItemActive(item: NavItem): boolean {
   .project-switcher {
     width: 100%;
     max-width: none;
+  }
+  .command-trigger {
+    display: none;
   }
   /* Phone row order: theme · new (icon) · avatar menu. */
   .header-create-button {

@@ -143,59 +143,67 @@ onBeforeUnmount(() => {
     </div>
 
     <section class="grading-panel">
-    <el-alert
-      v-if="errorText"
-      type="error"
-      :title="errorText"
-      class="grading-error"
-      show-icon
-      :closable="false"
-    />
+      <header class="grading-panel__head">
+        <span class="grading-panel__eyebrow">{{ t("page.rating.judgementPanel") }}</span>
+        <span class="grading-panel__keys">
+          {{ t("page.rating.judgementShortcuts", { max: gradeHintMax }) }}
+        </span>
+      </header>
+      <div class="grading-panel__body">
+        <el-alert
+          v-if="errorText"
+          type="error"
+          :title="errorText"
+          class="grading-error"
+          show-icon
+          :closable="false"
+        />
 
-    <div class="grade-grid">
-      <GradeScale
-        v-model="selectedGrade"
-        :levels="levels"
-        :disabled="submitting"
-      />
-    </div>
-    <div class="grade-hint">{{ t("page.rating.gradeHint", { max: gradeHintMax }) }}</div>
+        <div class="grade-grid">
+          <GradeScale
+            v-model="selectedGrade"
+            :levels="levels"
+            :disabled="submitting"
+          />
+        </div>
+        <div class="grade-hint">{{ t("page.rating.gradeHint", { max: gradeHintMax }) }}</div>
 
-    <template v-if="visibleTags.length > 0">
-      <div class="symptom-tags-label">{{ t("page.symptomTags.label") }}</div>
-      <SymptomTagChips
-        v-model="selectedTags"
-        :tags="visibleTags"
-        :disabled="submitting"
-      />
-      <div class="symptom-tags-hint">{{ t("page.symptomTags.hint") }}</div>
-    </template>
+        <template v-if="visibleTags.length > 0">
+          <div class="symptom-tags-label">{{ t("page.symptomTags.label") }}</div>
+          <SymptomTagChips
+            v-model="selectedTags"
+            :tags="visibleTags"
+            :disabled="submitting"
+          />
+          <div class="symptom-tags-hint">{{ t("page.symptomTags.hint") }}</div>
+        </template>
 
-    <template v-if="selectedGrade !== null && reasonRequired(selectedGrade)">
-      <label class="reason-label" for="grading-reason">{{ reasonLabel }}</label>
-      <el-input
-        id="grading-reason"
-        v-model="reason"
-        type="textarea"
-        :rows="3"
-        :placeholder="reasonPlaceholder"
-      />
-      <div v-if="reasonMissing" class="reason-error">
-        {{ t("page.rating.reasonRequired") }}
+        <template v-if="selectedGrade !== null && reasonRequired(selectedGrade)">
+          <label class="reason-label" for="grading-reason">{{ reasonLabel }}</label>
+          <el-input
+            id="grading-reason"
+            v-model="reason"
+            type="textarea"
+            :rows="3"
+            :placeholder="reasonPlaceholder"
+          />
+          <div v-if="reasonMissing" class="reason-error">
+            {{ t("page.rating.reasonRequired") }}
+          </div>
+        </template>
+
+        <div class="submit-row">
+          <AppButton
+            class="submit-button"
+            variant="primary"
+            :disabled="!canSubmit"
+            :loading="submitting"
+            @click="onSubmit"
+          >
+            {{ submitting ? submittingLabel : submitLabel }}
+          </AppButton>
+        </div>
       </div>
-    </template>
-
-    <div class="submit-row">
-      <AppButton
-        class="submit-button"
-        variant="primary"
-        :disabled="!canSubmit"
-        :loading="submitting"
-        @click="onSubmit"
-      >
-        {{ submitting ? submittingLabel : submitLabel }}
-      </AppButton>
-    </div>
     </section>
   </div>
 </template>
@@ -203,8 +211,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .grading-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
+  gap: var(--space-6);
   align-items: start;
 }
 
@@ -215,10 +223,42 @@ onBeforeUnmount(() => {
 .grading-panel {
   position: sticky;
   top: var(--space-6);
-  padding: var(--space-4);
+  overflow: hidden;
+  padding: 0;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--surface);
+}
+
+.grading-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px var(--space-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-raised);
+}
+
+.grading-panel__eyebrow {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.grading-panel__keys {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-align: right;
+}
+
+.grading-panel__body {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4);
 }
 
 @media (max-width: 959px) {
