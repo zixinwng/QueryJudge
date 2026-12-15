@@ -14,6 +14,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import { GITHUB_URL } from "../demo";
 import { useDemoStatus } from "../composables/useDemoStatus";
+import { useFocusMode } from "../composables/useFocusMode";
 import { useTheme } from "../composables/useTheme";
 import { useAuthStore } from "../stores/auth";
 import { useCurrentProjectStore } from "../stores/currentProject";
@@ -34,9 +35,11 @@ const { isDark, toggleTheme } = useTheme();
 
 const shellRef = ref<InstanceType<typeof AppShell> | null>(null);
 const paletteOpen = ref(false);
-const isFocusWorkspace = computed(() =>
+const canFocus = computed(() =>
   /^\/projects\/[^/]+\/(tasks|arbitration)$/.test(route.path),
 );
+const focusMode = useFocusMode();
+const isFocusMode = computed(() => canFocus.value && focusMode.active.value);
 
 const roles = computed(() => auth.user?.roles ?? []);
 const canManage = computed(() =>
@@ -56,10 +59,14 @@ const navSections = computed<SharedNavSection[]>(() =>
 const userInitial = computed(() => auth.user?.name?.trim().charAt(0).toUpperCase() ?? "");
 
 // The shared shell owns the scrolling main column, so reset it here when the
-// route changes instead of reaching into page state.
+// route changes instead of reaching into page state. Leaving the judgement
+// desks also drops manual focus mode so other pages never inherit a hidden rail.
 watch(() => route.fullPath, () => {
   const root = shellRef.value?.$el as HTMLElement | undefined;
   root?.querySelector<HTMLElement>(".sl-main")?.scrollTo({ top: 0 });
+});
+watch(canFocus, (allowed) => {
+  if (!allowed) focusMode.reset();
 });
 
 function onDocumentKeydown(event: KeyboardEvent): void {
@@ -77,6 +84,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   document.removeEventListener("keydown", onDocumentKeydown);
+  focusMode.reset();
 });
 
 async function onSelectProject(id: string): Promise<void> {
@@ -98,9 +106,12 @@ function onCreateEvaluation(): void {
   void router.push(`/projects/${currentProject.currentId}/rounds?create=1`);
 }
 
+function enterFocus(): void {
+  focusMode.enter();
+}
+
 function exitFocus(): void {
-  const projectId = route.params.id || currentProject.currentId;
-  void router.push(projectId ? `/projects/${projectId}` : "/projects");
+  focusMode.exit();
 }
 
 async function onLogout(): Promise<void> {
@@ -190,7 +201,7 @@ const commands = computed<CommandItem[]>(() => {
 <template>
   <AppShell
     ref="shellRef"
-    :class="{ 'qj-focus-mode': isFocusWorkspace }"
+    :class="{ 'qj-focus-mode': isFocusMode }"
     :nav-sections="navSections"
     :active-path="route.path"
     :is-item-active="isItemActive"
@@ -231,7 +242,16 @@ const commands = computed<CommandItem[]>(() => {
 
     <template #header-actions>
       <button
-        v-if="isFocusWorkspace"
+        v-if="canFocus && !isFocusMode"
+        type="button"
+        class="focus-exit"
+        data-test="focus-enter"
+        @click="enterFocus"
+      >
+        {{ t("layout.enterFocus") }}
+      </button>
+      <button
+        v-else-if="isFocusMode"
         type="button"
         class="focus-exit"
         data-test="focus-exit"

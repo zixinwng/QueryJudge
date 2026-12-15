@@ -50,6 +50,7 @@ export default {
     accountMenu: "账号菜单",
     projectSettings: "项目设置",
     helpFeedback: "帮助与反馈",
+    enterFocus: "进入专注",
     exitFocus: "退出专注",
   },
   apiTokens: {

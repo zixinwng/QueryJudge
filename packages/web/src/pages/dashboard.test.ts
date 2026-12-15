@@ -268,15 +268,12 @@ describe("dashboard page", () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain("第 2 轮"));
     expect(document.body.textContent).toContain("自动聚焦进行中的轮次，以下质量信号均针对本轮");
 
-    const kpis = document.querySelector<HTMLElement>("#dashboard-kpis");
     const focusModule = document.querySelector<HTMLElement>("#focus-module");
     const focusCard = focusModule?.querySelector<HTMLElement>(".dashboard-focus-card");
-    expect(kpis).not.toBeNull();
     expect(focusModule).not.toBeNull();
     expect(focusCard).not.toBeNull();
-    expect(metricTile("第二票一致率", kpis!)).toBeDefined();
-    expect(metricTile("标准题准确率", kpis!)?.textContent).toContain("50.0%");
-    expect(metricTile("第二票一致率", focusCard!)).toBeUndefined();
+    expect(metricTile("第二票一致率", focusCard!)).toBeDefined();
+    expect(metricTile("标准题准确率", focusCard!)?.textContent).toContain("50.0%");
     expect(document.querySelector("#focus-details")).toBeNull();
     expect(findButton("查看这一轮的深入分析")).toBeUndefined();
 
@@ -446,7 +443,6 @@ describe("dashboard page", () => {
     expect(document.body.textContent).toContain("最近轮次");
     expect(document.body.textContent).not.toContain("新建评测");
     expect(document.querySelector("#dashboard-rounds")).not.toBeNull();
-    expect(document.querySelector("#dashboard-kpis")).toBeNull();
     expect(document.querySelector("#focus-health")).toBeNull();
     expect(document.querySelector("#focus-details")).toBeNull();
     expect(document.querySelector("#dashboard-ai-section")).toBeNull();

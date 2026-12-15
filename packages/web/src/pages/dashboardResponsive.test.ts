@@ -13,9 +13,9 @@ describe("Dashboard responsive", () => {
   });
   it("prevents grid overflow on narrow screens", () => {
     expect(source).toContain("minmax(min(100%, 170px), 1fr)");
-    expect(source).toContain('id="dashboard-kpis"');
-    expect(source).toContain("qj-metric-grid dashboard-kpi-grid");
-    expect(source).toMatch(/\.focus-card\s*\{[^}]*border-top:\s*2px solid var\(--accent\)/s);
+    expect(source).toContain('class="health-grid"');
+    expect(source).toMatch(/\.health-grid\s*\{[^}]*grid-template-columns:\s*repeat\(4/s);
+    expect(source).toContain(".health-grid :deep(.metric-tile:first-child)");
     expect(layout).toContain("minmax(min(100%, 150px), 1fr)");
   });
 });

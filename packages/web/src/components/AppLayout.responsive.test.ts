@@ -167,17 +167,39 @@ describe("AppLayout shared shell", () => {
     app.unmount();
   });
 
-  it("hides the sidebar in focus workspaces and exits back to the project dashboard", async () => {
+  it("enters and exits focus mode manually on judgement desks", async () => {
     mockViewport(1440);
     route.path = "/projects/p1/tasks";
     route.fullPath = "/projects/p1/tasks";
     const { app } = mount();
     await nextTick();
-    expect(document.querySelector(".sl-shell")?.classList.contains("qj-focus-mode")).toBe(true);
+    const shell = document.querySelector(".sl-shell")!;
+    expect(shell.classList.contains("qj-focus-mode")).toBe(false);
+
+    const enter = document.querySelector<HTMLButtonElement>('[data-test="focus-enter"]');
+    expect(enter).not.toBeNull();
+    enter!.click();
+    await nextTick();
+    expect(shell.classList.contains("qj-focus-mode")).toBe(true);
+    expect(document.querySelector('[data-test="focus-enter"]')).toBeNull();
+
     const exit = document.querySelector<HTMLButtonElement>('[data-test="focus-exit"]');
     expect(exit).not.toBeNull();
     exit!.click();
-    expect(mocks.push).toHaveBeenCalledWith("/projects/p1");
+    await nextTick();
+    expect(shell.classList.contains("qj-focus-mode")).toBe(false);
+    expect(document.querySelector('[data-test="focus-exit"]')).toBeNull();
+    app.unmount();
+  });
+
+  it("does not offer focus mode outside the judgement desks", async () => {
+    mockViewport(1440);
+    route.path = "/projects/p1/rounds";
+    route.fullPath = "/projects/p1/rounds";
+    const { app } = mount();
+    await nextTick();
+    expect(document.querySelector(".sl-shell")?.classList.contains("qj-focus-mode")).toBe(false);
+    expect(document.querySelector('[data-test="focus-enter"]')).toBeNull();
     app.unmount();
   });
 
