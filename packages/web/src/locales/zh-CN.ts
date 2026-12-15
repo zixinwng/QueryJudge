@@ -47,10 +47,9 @@ export default {
     commandHintNavigate: "选择",
     commandHintClose: "关闭",
     sidebarAccount: "当前账号",
-    roleAdmin: "管理员",
-    roleManager: "项目经理",
-    roleArbitrator: "仲裁员",
-    roleRater: "标注员",
+    accountMenu: "账号菜单",
+    projectSettings: "项目设置",
+    helpFeedback: "帮助与反馈",
   },
   apiTokens: {
     title: "API Token",

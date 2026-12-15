@@ -1,9 +1,18 @@
 <script setup lang="ts">
-import { Key, Plus, User } from "@element-plus/icons-vue";
+import {
+  Key,
+  MoreFilled,
+  Plus,
+  QuestionFilled,
+  Setting,
+  SwitchButton,
+  User,
+} from "@element-plus/icons-vue";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
+import { GITHUB_URL } from "../demo";
 import { useDemoStatus } from "../composables/useDemoStatus";
 import { useTheme } from "../composables/useTheme";
 import { useAuthStore } from "../stores/auth";
@@ -42,21 +51,6 @@ const navSections = computed<SharedNavSection[]>(() =>
   })),
 );
 const userInitial = computed(() => auth.user?.name?.trim().charAt(0).toUpperCase() ?? "");
-const userRoleLabel = computed(() => {
-  const roles = auth.user?.roles ?? [];
-  if (roles.includes("tenant_admin")) return t("layout.roleAdmin");
-  if (roles.includes("project_manager")) return t("layout.roleManager");
-  if (roles.includes("arbitrator")) return t("layout.roleArbitrator");
-  if (roles.includes("rater")) return t("layout.roleRater");
-  return "";
-});
-const activePageLabel = computed(() => {
-  for (const section of navSections.value) {
-    const match = section.items.find((item) => isItemActive(item));
-    if (match) return match.label;
-  }
-  return "";
-});
 
 // The shared shell owns the scrolling main column, so reset it here when the
 // route changes instead of reaching into page state.
@@ -108,8 +102,20 @@ async function onLogout(): Promise<void> {
 }
 
 function onUserCommand(command: string): void {
+  if (command === "projectSettings") {
+    if (currentProject.currentId) {
+      void router.push(`/settings/projects/${currentProject.currentId}`);
+    } else {
+      void router.push("/settings/projects");
+    }
+    return;
+  }
   if (command === "tokens") {
     void router.push("/settings/tokens");
+    return;
+  }
+  if (command === "help") {
+    window.open(GITHUB_URL, "_blank", "noopener,noreferrer");
     return;
   }
   if (command === "logout") {
@@ -211,10 +217,6 @@ const commands = computed<CommandItem[]>(() => {
           />
         </el-select>
         <span v-else class="no-project">{{ t("layout.noProject") }}</span>
-        <template v-if="activePageLabel">
-          <span class="header-crumb-sep" aria-hidden="true">/</span>
-          <span class="header-page-label">{{ activePageLabel }}</span>
-        </template>
       </div>
     </template>
 
@@ -292,19 +294,45 @@ const commands = computed<CommandItem[]>(() => {
 
     <template #sidebar-footer>
       <div class="sidebar-account" :aria-label="t('layout.sidebarAccount')">
-        <div class="sidebar-account__identity">
-          <span class="sidebar-account__avatar" aria-hidden="true">{{ userInitial || "Q" }}</span>
-          <span class="sidebar-account__meta">
-            <span class="sidebar-account__name">{{ auth.user?.name }}</span>
-            <span class="sidebar-account__email">{{ auth.user?.email }}</span>
-          </span>
-        </div>
-        <div class="sidebar-account__footer">
-          <span class="sidebar-account__role">{{ userRoleLabel }}</span>
-          <button type="button" class="sidebar-account__logout" @click="onLogout">
-            {{ t("layout.logout") }}
+        <span class="sidebar-account__avatar" aria-hidden="true">{{ userInitial || "Q" }}</span>
+        <span
+          class="sidebar-account__email"
+          :title="`${auth.user?.name ?? ''} · ${auth.user?.email ?? ''}`"
+        >{{ auth.user?.email || auth.user?.name }}</span>
+        <el-dropdown trigger="click" placement="top-end" popper-class="sidebar-account-popper">
+          <button
+            type="button"
+            class="sidebar-account__more"
+            :aria-label="t('layout.accountMenu')"
+            data-test="sidebar-account-more"
+          >
+            <el-icon :size="16"><MoreFilled /></el-icon>
           </button>
-        </div>
+          <template #dropdown>
+            <el-dropdown-menu class="sidebar-account-menu">
+              <p v-if="auth.user?.name" class="sidebar-account-menu__identity">
+                <span>{{ auth.user.name }}</span>
+                <small>{{ auth.user.email }}</small>
+              </p>
+              <el-dropdown-item command="projectSettings">
+                <el-icon><Setting /></el-icon>
+                {{ t("layout.projectSettings") }}
+              </el-dropdown-item>
+              <el-dropdown-item command="tokens">
+                <el-icon><Key /></el-icon>
+                {{ t("layout.navTokens") }}
+              </el-dropdown-item>
+              <el-dropdown-item command="help">
+                <el-icon><QuestionFilled /></el-icon>
+                {{ t("layout.helpFeedback") }}
+              </el-dropdown-item>
+              <el-dropdown-item command="logout" divided>
+                <el-icon><SwitchButton /></el-icon>
+                {{ t("layout.logout") }}
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </div>
     </template>
 
@@ -368,19 +396,6 @@ const commands = computed<CommandItem[]>(() => {
   border-color: var(--accent);
   background: var(--surface-raised);
   box-shadow: none;
-}
-.header-crumb-sep {
-  color: var(--line-strong);
-  font-family: var(--font-mono);
-  font-size: 13px;
-}
-.header-page-label {
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: 13px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .no-project {
   font-size: 13px;
@@ -460,89 +475,123 @@ const commands = computed<CommandItem[]>(() => {
 }
 .sidebar-account {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
   padding: 0;
-}
-.sidebar-account__identity {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
 }
 .sidebar-account__avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border: 0;
   border-radius: var(--radius-full);
-  background: var(--accent-soft);
-  color: var(--accent-on-tint);
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 600;
-}
-.sidebar-account__meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.35;
-}
-.sidebar-account__name {
-  overflow: hidden;
-  color: var(--text);
-  font-size: 12.5px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sidebar-account__email {
-  overflow: hidden;
-  color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sidebar-account__footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-}
-.sidebar-account__role {
+  background: var(--surface-raised);
   color: var(--text-muted);
   font-family: var(--font-sans);
   font-size: 11px;
-  line-height: 1.4;
+  font-weight: 600;
 }
-.sidebar-account__logout {
-  min-height: 24px;
-  padding: 0 6px;
+.sidebar-account__email {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-account__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-muted);
-  font: inherit;
-  font-size: 11.5px;
   cursor: pointer;
   transition:
-    color var(--motion),
-    background var(--motion);
+    background var(--motion),
+    color var(--motion);
 }
-.sidebar-account__logout:hover {
+.sidebar-account__more:hover {
   background: var(--surface-hover);
   color: var(--text);
 }
-.sidebar-account__logout:focus-visible {
+.sidebar-account__more:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+:global(.sidebar-account-popper.el-popper) {
+  padding: 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
+:global(.sidebar-account-popper .el-popper__arrow) {
+  display: none;
+}
+:global(.sidebar-account-popper .el-dropdown-menu) {
+  min-width: 190px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+:global(.sidebar-account-popper .el-dropdown-menu__item) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1;
+}
+:global(.sidebar-account-popper .el-dropdown-menu__item:not(.is-disabled):hover) {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+:global(.sidebar-account-popper .el-dropdown-menu__item--divided) {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+:global(.sidebar-account-popper .el-dropdown-menu__item .el-icon) {
+  color: var(--text-muted);
+  font-size: 15px;
+}
+:global(.sidebar-account-menu__identity) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 4px;
+  padding: 8px 10px 9px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:global(.sidebar-account-menu__identity small) {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 400;
+  text-overflow: ellipsis;
 }
 /* 40px hit areas at every width; the icon glyphs keep their own sizes. */
 .header-token-button {
@@ -623,10 +672,6 @@ const commands = computed<CommandItem[]>(() => {
   .project-switcher {
     width: 100%;
     max-width: 240px;
-  }
-  .header-page-label,
-  .header-crumb-sep {
-    display: none;
   }
   .command-trigger {
     width: 76px;
