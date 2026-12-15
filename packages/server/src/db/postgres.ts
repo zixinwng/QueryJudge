@@ -27,14 +27,15 @@ const MIGRATION_LOCK_KEY = 0x514a5047; // "QJPG"
 const RETRYABLE_PG_CODES = new Set(["40001", "40P01"]);
 
 /** Maximum attempts for one logical operation. Serialization failures can
- *  reoccur at COMMIT, so the budget is large enough for the hot-row contention
- *  this server is designed around (the 25-way token-cap case needs more than
- *  three attempts once the pool is warm). */
-const MAX_ATTEMPTS = 6;
+ *  reoccur at COMMIT as peers retry with stale snapshots, so the budget must
+ *  outlast a full round of contenders (the 25-way token-cap case can abort one
+ *  transaction repeatedly before its peers commit or hit the cap). */
+const MAX_ATTEMPTS = 32;
 
-/** Base delay before replaying a serialization failure. A jittered pause keeps
- *  concurrent retries from colliding again in lockstep. */
+/** Base and ceiling for the jittered retry pause. Full jitter spreads
+ *  concurrent contenders instead of replaying them in lockstep. */
 const RETRY_BASE_DELAY_MS = 5;
+const RETRY_MAX_DELAY_MS = 200;
 
 const SESSION_SCHEMA = `
 CREATE TABLE IF NOT EXISTS sessions (
@@ -68,7 +69,7 @@ export function isRetryablePgError(err: unknown): boolean {
 /** Runs `operation` up to MAX_ATTEMPTS times, replaying it from scratch on a
  *  serialization failure. The caller must build the transaction inside the
  *  operation so every attempt gets a fresh transaction and fresh statements. */
-async function withSerializableRetry<T>(
+export async function withSerializableRetry<T>(
   operation: () => Promise<T>,
 ): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
@@ -76,8 +77,11 @@ async function withSerializableRetry<T>(
       return await operation();
     } catch (err) {
       if (attempt >= MAX_ATTEMPTS || !isRetryablePgError(err)) throw err;
-      const jitter = 0.5 + Math.random();
-      const delay = RETRY_BASE_DELAY_MS * 2 ** (attempt - 1) * jitter;
+      const ceiling = Math.min(
+        RETRY_MAX_DELAY_MS,
+        RETRY_BASE_DELAY_MS * 2 ** (attempt - 1),
+      );
+      const delay = ceiling * Math.random();
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }

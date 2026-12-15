@@ -20,6 +20,7 @@ import {
   isRetryablePgError,
   migratePgDatabase,
   openPgDatabase,
+  withSerializableRetry,
   type PgDatabase,
 } from "../../src/db/postgres";
 
@@ -261,6 +262,16 @@ describe("postgres database port", () => {
     expect(isRetryablePgError(pgError("23505"))).toBe(false);
     expect(isRetryablePgError(new Error("plain"))).toBe(false);
     expect(isRetryablePgError("40001")).toBe(false);
+  });
+
+  it("keeps retrying serialization failures past the initial six attempts", async () => {
+    let attempts = 0;
+    const result = await withSerializableRetry(async () => {
+      attempts += 1;
+      if (attempts <= 10) throw pgError("40001");
+      return attempts;
+    });
+    expect(result).toBe(11);
   });
 
   it("caps concurrent assignment claims at human_votes_required and keeps seq unique", async () => {
