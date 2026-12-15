@@ -199,6 +199,7 @@ watch(projectId, (id) => {
           <QueryProductCard
             :query-text="currentCase.query.text"
             :product="currentCase.product"
+            heading="待仲裁样本"
           />
         </div>
 
@@ -226,9 +227,11 @@ watch(projectId, (id) => {
         </section>
 
         <section class="verdict-section">
-          <header class="verdict-section__head">
-            <span>{{ t("page.arbitration.judgementPanel") }}</span>
-            <span>{{ t("page.arbitration.judgementShortcuts", { max: gradeHintMax }) }}</span>
+          <header class="qj-panel-head">
+            <span class="qj-panel-head__title">{{ t("page.arbitration.judgementPanel") }}</span>
+            <span class="qj-panel-head__meta">
+              {{ t("page.arbitration.judgementShortcuts", { max: gradeHintMax }) }}
+            </span>
           </header>
 
           <div
@@ -335,34 +338,13 @@ watch(projectId, (id) => {
   overflow: hidden;
 }
 
-.verdict-section > :not(.verdict-section__head) {
+.verdict-section > :not(.qj-panel-head) {
   margin-right: var(--space-4);
   margin-left: var(--space-4);
 }
 
 .verdict-section > :last-child {
   margin-bottom: var(--space-4);
-}
-
-.verdict-section__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: 10px var(--space-4);
-  border-bottom: 1px solid var(--line);
-  background: var(--surface-raised);
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-}
-
-.verdict-section__head span:last-child {
-  color: var(--text-faint);
-  font-weight: 400;
-  text-align: right;
 }
 
 @media (max-width: 959px) {

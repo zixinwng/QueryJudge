@@ -167,6 +167,20 @@ describe("AppLayout shared shell", () => {
     app.unmount();
   });
 
+  it("hides the sidebar in focus workspaces and exits back to the project dashboard", async () => {
+    mockViewport(1440);
+    route.path = "/projects/p1/tasks";
+    route.fullPath = "/projects/p1/tasks";
+    const { app } = mount();
+    await nextTick();
+    expect(document.querySelector(".sl-shell")?.classList.contains("qj-focus-mode")).toBe(true);
+    const exit = document.querySelector<HTMLButtonElement>('[data-test="focus-exit"]');
+    expect(exit).not.toBeNull();
+    exit!.click();
+    expect(mocks.push).toHaveBeenCalledWith("/projects/p1");
+    app.unmount();
+  });
+
   it("opens the account menu from the whole footer row and runs its commands", async () => {
     mockViewport(1440);
     const { app } = mount({

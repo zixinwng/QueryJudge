@@ -9,10 +9,18 @@ interface ProductSnapshot {
   attrs: Record<string, unknown> | null;
 }
 
-const props = defineProps<{
-  queryText: string;
-  product: ProductSnapshot | null;
-}>();
+const props = withDefaults(
+  defineProps<{
+    queryText: string;
+    product: ProductSnapshot | null;
+    heading?: string;
+    meta?: string;
+  }>(),
+  {
+    heading: "待评样本",
+    meta: "只读",
+  },
+);
 
 const imageFailed = ref(false);
 const attrs = computed(() => Object.entries(props.product?.attrs ?? {}));
@@ -31,52 +39,58 @@ function onImageError(): void {
 
 <template>
   <div class="query-product-card">
-    <section class="query-product-card__query">
-      <span class="query-product-card__label">查询</span>
-      <p class="query-product-card__text">{{ queryText }}</p>
-    </section>
+    <header class="qj-panel-head query-product-card__head">
+      <span class="qj-panel-head__title">{{ heading }}</span>
+      <span class="qj-panel-head__meta">{{ meta }}</span>
+    </header>
+    <div class="query-product-card__body">
+      <section class="query-product-card__query">
+        <span class="query-product-card__label">查询</span>
+        <p class="query-product-card__text">{{ queryText }}</p>
+      </section>
 
-    <section v-if="product" class="query-product-card__product">
-      <div class="query-product-card__image-wrap">
-        <img
-          v-if="product.image_url && !imageFailed"
-          class="query-product-card__image"
-          :src="product.image_url"
-          :alt="product.title || '商品图片'"
-          @error="onImageError"
-        />
-        <div v-else class="query-product-card__image-fallback">
-          {{ imageFailed ? "图片加载失败" : "暂无图片" }}
-        </div>
-      </div>
-
-      <div class="query-product-card__info">
-        <h3 class="query-product-card__title">{{ product.title }}</h3>
-        <div class="query-product-card__row">
-          <span class="query-product-card__row-label">类目</span>
-          <span>{{ product.category ?? "—" }}</span>
-        </div>
-        <div class="query-product-card__row">
-          <span class="query-product-card__row-label">价格</span>
-          <span class="query-product-card__price">
-            <template v-if="product.price !== null">¥{{ product.price }}</template>
-            <template v-else>未知</template>
-          </span>
-        </div>
-        <div v-if="attrs.length > 0" class="query-product-card__attrs">
-          <div
-            v-for="[key, value] in attrs"
-            :key="key"
-            class="query-product-card__row"
-          >
-            <span class="query-product-card__row-label">{{ key }}</span>
-            <span>{{ String(value) }}</span>
+      <section v-if="product" class="query-product-card__product">
+        <div class="query-product-card__image-wrap">
+          <img
+            v-if="product.image_url && !imageFailed"
+            class="query-product-card__image"
+            :src="product.image_url"
+            :alt="product.title || '商品图片'"
+            @error="onImageError"
+          />
+          <div v-else class="query-product-card__image-fallback">
+            {{ imageFailed ? "图片加载失败" : "暂无图片" }}
           </div>
         </div>
-      </div>
-    </section>
 
-    <section v-else class="query-product-card__missing">商品信息缺失</section>
+        <div class="query-product-card__info">
+          <h3 class="query-product-card__title">{{ product.title }}</h3>
+          <div class="query-product-card__row">
+            <span class="query-product-card__row-label">类目</span>
+            <span>{{ product.category ?? "—" }}</span>
+          </div>
+          <div class="query-product-card__row">
+            <span class="query-product-card__row-label">价格</span>
+            <span class="query-product-card__price">
+              <template v-if="product.price !== null">¥{{ product.price }}</template>
+              <template v-else>未知</template>
+            </span>
+          </div>
+          <div v-if="attrs.length > 0" class="query-product-card__attrs">
+            <div
+              v-for="[key, value] in attrs"
+              :key="key"
+              class="query-product-card__row"
+            >
+              <span class="query-product-card__row-label">{{ key }}</span>
+              <span>{{ String(value) }}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section v-else class="query-product-card__missing">商品信息缺失</section>
+    </div>
   </div>
 </template>
 
@@ -84,12 +98,19 @@ function onImageError(): void {
 .query-product-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
   min-width: 0;
-  padding: var(--space-4);
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
+}
+
+.query-product-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
 }
 
 .query-product-card__label,

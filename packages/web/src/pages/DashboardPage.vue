@@ -428,6 +428,34 @@ onMounted(load);
     </EmptyState>
 
     <template v-else-if="focusRound">
+      <section
+        v-if="canManage"
+        id="dashboard-kpis"
+        class="qj-metric-grid dashboard-kpi-grid"
+        :aria-label="t('page.dashboard.health.title')"
+      >
+        <MetricTile
+          :label="healthAgreementLabel"
+          :value="healthAgreementValue"
+          :hint="healthAgreementHint"
+        />
+        <MetricTile
+          :label="t('page.dashboard.quality.golden')"
+          :value="healthGoldenValue"
+          :hint="healthGoldenHint"
+        />
+        <MetricTile
+          :label="t('page.dashboard.routing.triggerRate')"
+          :value="healthRoutingValue"
+          :hint="healthRoutingHint"
+        />
+        <MetricTile
+          :label="t('page.dashboard.kpi.tokenSavings')"
+          :value="healthTokenSavingsValue"
+          :hint="t('page.dashboard.kpi.tokenSavingsHint')"
+        />
+      </section>
+
       <section id="focus-module" class="dashboard-section">
         <SectionHeader
           :title="t('page.dashboard.focus.title')"
@@ -498,35 +526,6 @@ onMounted(load);
             >
               {{ t("page.roundDetail.tabs.quality") }}
             </AppButton>
-          </div>
-
-          <div v-if="canManage" id="focus-health" class="focus-card__health">
-            <SectionHeader
-              :title="t('page.dashboard.health.title')"
-              :description="t('page.dashboard.health.description')"
-            />
-            <div class="health-grid">
-              <MetricTile
-                :label="healthAgreementLabel"
-                :value="healthAgreementValue"
-                :hint="healthAgreementHint"
-              />
-              <MetricTile
-                :label="t('page.dashboard.quality.golden')"
-                :value="healthGoldenValue"
-                :hint="healthGoldenHint"
-              />
-              <MetricTile
-                :label="t('page.dashboard.routing.triggerRate')"
-                :value="healthRoutingValue"
-                :hint="healthRoutingHint"
-              />
-              <MetricTile
-                :label="t('page.dashboard.kpi.tokenSavings')"
-                :value="healthTokenSavingsValue"
-                :hint="t('page.dashboard.kpi.tokenSavingsHint')"
-              />
-            </div>
           </div>
         </article>
       </section>
@@ -646,62 +645,8 @@ onMounted(load);
   min-width: 0;
 }
 
-.focus-card__health {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  border-top: 1px solid var(--line);
-  background: var(--surface);
-}
-
-.health-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  min-width: 0;
-}
-
-.health-grid :deep(.metric-tile) {
-  padding: 2px var(--space-4);
-  border: 0;
-  border-left: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-}
-
-.health-grid :deep(.metric-tile:first-child) {
-  padding-left: 0;
-  border-left: 0;
-}
-
-@media (max-width: 959px) {
-  .health-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: var(--space-4);
-  }
-
-  .health-grid :deep(.metric-tile:nth-child(3)) {
-    padding-left: 0;
-    border-left: 0;
-  }
-}
-
-@media (max-width: 639px) {
-  .health-grid {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 0;
-  }
-
-  .health-grid :deep(.metric-tile) {
-    padding: var(--space-3) 0;
-    border-left: 0;
-    border-top: 1px solid var(--line);
-  }
-
-  .health-grid :deep(.metric-tile:first-child) {
-    padding-top: 0;
-    border-top: 0;
-  }
+.dashboard-kpi-grid {
+  margin: 0;
 }
 
 .focus-card {
@@ -711,6 +656,7 @@ onMounted(load);
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--line);
+  border-top: 2px solid var(--accent);
   border-radius: var(--radius-md);
   background: var(--surface);
 }
@@ -778,10 +724,11 @@ onMounted(load);
 .focus-card__percent {
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 22px;
+  font-size: 28px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
 }
 
 .focus-card__progress-label {

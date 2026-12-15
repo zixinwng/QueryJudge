@@ -34,6 +34,9 @@ const { isDark, toggleTheme } = useTheme();
 
 const shellRef = ref<InstanceType<typeof AppShell> | null>(null);
 const paletteOpen = ref(false);
+const isFocusWorkspace = computed(() =>
+  /^\/projects\/[^/]+\/(tasks|arbitration)$/.test(route.path),
+);
 
 const roles = computed(() => auth.user?.roles ?? []);
 const canManage = computed(() =>
@@ -93,6 +96,11 @@ async function onSelectProject(id: string): Promise<void> {
 function onCreateEvaluation(): void {
   if (!currentProject.currentId) return;
   void router.push(`/projects/${currentProject.currentId}/rounds?create=1`);
+}
+
+function exitFocus(): void {
+  const projectId = route.params.id || currentProject.currentId;
+  void router.push(projectId ? `/projects/${projectId}` : "/projects");
 }
 
 async function onLogout(): Promise<void> {
@@ -182,6 +190,7 @@ const commands = computed<CommandItem[]>(() => {
 <template>
   <AppShell
     ref="shellRef"
+    :class="{ 'qj-focus-mode': isFocusWorkspace }"
     :nav-sections="navSections"
     :active-path="route.path"
     :is-item-active="isItemActive"
@@ -221,6 +230,15 @@ const commands = computed<CommandItem[]>(() => {
     </template>
 
     <template #header-actions>
+      <button
+        v-if="isFocusWorkspace"
+        type="button"
+        class="focus-exit"
+        data-test="focus-exit"
+        @click="exitFocus"
+      >
+        {{ t("layout.exitFocus") }}
+      </button>
       <button
         type="button"
         class="command-trigger"
@@ -400,6 +418,31 @@ const commands = computed<CommandItem[]>(() => {
 .no-project {
   font-size: 13px;
   color: var(--text-faint);
+}
+.focus-exit {
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--motion),
+    border-color var(--motion);
+}
+.focus-exit:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-on-tint);
+}
+.focus-exit:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 .command-trigger {
   display: inline-flex;

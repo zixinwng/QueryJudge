@@ -259,6 +259,51 @@ html.dark,
   content: "";
 }
 
+/* Focus workspace: hide the navigation rail while grading/arbitrating. */
+.sl-shell.qj-focus-mode .sl-aside {
+  display: none;
+}
+
+.sl-shell.qj-focus-mode .sl-main__inner {
+  max-width: var(--content-wide);
+  padding-top: var(--space-4);
+  padding-bottom: var(--space-4);
+}
+
+.sl-shell.qj-focus-mode .sl-header {
+  border-bottom-color: var(--line-strong);
+}
+
+/* Shared panel header for judgement / sample panels. */
+.qj-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px var(--space-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-raised);
+}
+
+.qj-panel-head__title {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.qj-panel-head__meta {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-align: right;
+}
+
+.sl-filter-bar {
+  padding: 10px 12px;
+}
+
 .el-table th.el-table__cell .cell {
   color: var(--text-muted);
   font-size: 11px;

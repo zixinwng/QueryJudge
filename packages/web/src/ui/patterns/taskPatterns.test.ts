@@ -198,6 +198,8 @@ describe("QueryProductCard", () => {
     await nextTick();
 
     expect(el.querySelector(".query-product-card")).not.toBeNull();
+    expect(el.querySelector(".qj-panel-head")?.textContent).toContain("待评样本");
+    expect(el.querySelector(".qj-panel-head")?.textContent).toContain("只读");
     expect(el.textContent).toContain("无线降噪耳机");
     expect(el.textContent).toContain("某品牌降噪耳机");
     expect(el.textContent).toContain("数码");

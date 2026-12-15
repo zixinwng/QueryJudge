@@ -67,6 +67,9 @@ describe("arbitration judgement panel focus", () => {
     app.mount(el);
 
     await vi.waitFor(() => expect(el.querySelectorAll(".grade-scale__button")).toHaveLength(4));
+    const panelHeads = [...el.querySelectorAll(".qj-panel-head")].map((head) => head.textContent ?? "");
+    expect(panelHeads.some((head) => head.includes("待仲裁样本"))).toBe(true);
+    expect(panelHeads.some((head) => head.includes("终裁面板"))).toBe(true);
     el.querySelector<HTMLButtonElement>(".grade-scale__button")!.click();
     await nextTick();
     await nextTick();

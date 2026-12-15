@@ -119,9 +119,9 @@ watch(
     </div>
 
     <section class="grading-panel">
-      <header class="grading-panel__head">
-        <span class="grading-panel__eyebrow">{{ t("page.rating.judgementPanel") }}</span>
-        <span class="grading-panel__keys">
+      <header class="qj-panel-head">
+        <span class="qj-panel-head__title">{{ t("page.rating.judgementPanel") }}</span>
+        <span class="qj-panel-head__meta">
           {{ t("page.rating.judgementShortcuts", { max: gradeHintMax }) }}
         </span>
       </header>
@@ -203,31 +203,6 @@ watch(
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
-}
-
-.grading-panel__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: 10px var(--space-4);
-  border-bottom: 1px solid var(--line);
-  background: var(--surface-raised);
-}
-
-.grading-panel__eyebrow {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-}
-
-.grading-panel__keys {
-  color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  text-align: right;
 }
 
 .grading-panel__body {
